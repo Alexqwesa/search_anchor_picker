@@ -1,3 +1,8 @@
+## Unreleased
+
+* Order overlapping row and bulk saves by ID so rollback preserves accepted
+  changes and closing reports the saved selection.
+
 ## 0.2.3
 
 * Widget `initialSelectedItemCache` shows selected IDs missing from the

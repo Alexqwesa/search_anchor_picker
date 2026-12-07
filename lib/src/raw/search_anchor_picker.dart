@@ -129,7 +129,8 @@ class GenericRawSearchAnchorPicker<T, K> extends StatefulWidget {
   /// The picker owns the pending IDs and notifies; the application saves.
   /// Save from IDs: loaded items can be missing from the current `itemsLoader`
   /// result. If this returns a [Future] the picker awaits it, so close waits
-  /// for in-flight work.
+  /// for in-flight work. Changes to independent IDs can save concurrently.
+  /// A row or bulk command touching an ID with a pending write waits for it.
   ///
   /// This is where the application reacts to the tap: validate, save, and
   /// throw to refuse. A thrown error is reported and restores the checkbox
@@ -960,7 +961,9 @@ class _GenericRawSearchAnchorPickerState<T, K>
         for (final item in _itemsSnapshot ?? <T>[]) widget.config.idOf(item),
     };
     final cache = _selectedItemCacheById();
-    final selected = _open ? _pendingN.value : widget.initialSelectedIds.toSet();
+    final selected = _open
+        ? _pendingN.value
+        : widget.initialSelectedIds.toSet();
     for (final id in selected) {
       if (cache.containsKey(id) && !loaded.contains(id)) {
         final item = cache[id];
@@ -1044,17 +1047,31 @@ class _GenericRawSearchAnchorPickerState<T, K>
     required Set<K> removed,
   }) async {
     if (added.isEmpty && removed.isEmpty) return true;
+    final session = _selection;
+    final ids = {...added, ...removed};
+    final predecessors = {
+      for (final id in ids)
+        if (session.writes[id] case final pending?) pending,
+    };
+    final done = Completer<void>();
+    for (final id in ids) {
+      session.writes[id] = done.future;
+    }
     _pendingToggles++;
     try {
+      if (predecessors.isNotEmpty) await Future.wait(predecessors);
+      if (!mounted || !identical(session, _selectionSession)) return false;
+      final current = session.pendingN.value;
       final items = _itemsSnapshot ?? <T>[];
       final byId = <K, T>{
         for (final item in items) widget.config.idOf(item): item,
       };
-      final selectableAdded = _withoutInertIds(added, byId);
-      final selectableRemoved = _withoutInertIds(removed, byId);
+      final selectableAdded = _withoutInertIds(added.difference(current), byId);
+      final requestedRemovals = removed.intersection(current);
+      final selectableRemoved = _withoutInertIds(requestedRemovals, byId);
       if (selectableAdded.isEmpty && selectableRemoved.isEmpty) return false;
       if (widget.selectionMode != SelectionMode.multi &&
-          selectableRemoved.length != removed.length) {
+          selectableRemoved.length != requestedRemovals.length) {
         // The displaced selection is inert, so the replacement cannot happen
         // without leaving two IDs selected in a single-selection picker.
         return false;
@@ -1076,10 +1093,9 @@ class _GenericRawSearchAnchorPickerState<T, K>
       final before = {..._pendingN.value};
       final after = {...before, ...selectableAdded}
         ..removeAll(selectableRemoved);
-      _selection.recordExplicitChange(before, after);
       _pendingN.value = after;
       if (!await _runOnChange(delta)) {
-        _selection.recordExplicitChange(after, before);
+        if (!mounted || !identical(session, _selectionSession)) return false;
         // Invert this delta against the live set. Replacing with [before]
         // would wipe a concurrent success; skipping unless the snapshot still
         // matches would leave this failed row selected.
@@ -1089,8 +1105,16 @@ class _GenericRawSearchAnchorPickerState<T, K>
         _pendingN.value = current;
         return false;
       }
+      if (!mounted || !identical(session, _selectionSession)) return false;
+      session.recordExplicitChange(before, after);
       return true;
     } finally {
+      for (final id in ids) {
+        if (identical(session.writes[id], done.future)) {
+          session.writes.remove(id);
+        }
+      }
+      done.complete();
       _pendingToggles--;
       if (_pendingToggles == 0 && _closeAfterToggle && mounted) {
         _close('toggleSettled');

@@ -133,6 +133,12 @@ void main() {
       final failTwo = Completer<void>();
       final okThree = Completer<void>();
       var addedOnClose = <int>{};
+      List<bool?> checks() => tester
+          .widgetList<CheckboxListTile>(
+            find.byType(CheckboxListTile),
+          )
+          .map((tile) => tile.value)
+          .toList();
 
       await tester.pumpWidget(
         MaterialApp(
@@ -160,27 +166,20 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
+      expect(checks(), [true, false, false]);
       await tester.tap(find.text('2'));
       await tester.pump();
+      expect(checks(), [true, true, false]);
       await tester.tap(find.text('3'));
       await tester.pump();
+      expect(checks(), [true, true, true]);
       okThree.complete();
       await tester.pump();
+      expect(checks(), [true, true, true]);
       failTwo.completeError(StateError('save failed'), StackTrace.current);
       await tester.pumpAndSettle();
 
-      CheckboxListTile tileFor(String label) {
-        return tester.widget<CheckboxListTile>(
-          find.ancestor(
-            of: find.text(label),
-            matching: find.byType(CheckboxListTile),
-          ),
-        );
-      }
-
-      expect(tileFor('1').value, isTrue);
-      expect(tileFor('2').value, isFalse);
-      expect(tileFor('3').value, isTrue);
+      expect(checks(), [true, false, true]);
       expect(errors, hasLength(1));
 
       await tester.tap(find.byTooltip('Back'));
@@ -188,6 +187,68 @@ void main() {
       expect(addedOnClose, {3});
     },
   );
+
+  testWidgets('a row reversal waits for a bulk save on the same ID', (
+    tester,
+  ) async {
+    final bulk = Completer<void>();
+    final row = Completer<void>();
+    final changes = <PickerDelta<int>>[];
+    final closes = <PickerDelta<int>>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SearchAnchorPicker<int>(
+            config: PickerConfig<int>(
+              itemsLoader: (_, _) async => [1, 2],
+              idOf: (id) => id,
+              labelOf: (id) => 'Item $id',
+            ),
+            initialSelectedIds: const [],
+            headerBuilder: (_, ctl, _) => [
+              TextButton(
+                onPressed: ctl.selectLoaded,
+                child: const Text('Select all'),
+              ),
+            ],
+            onChange: (delta) {
+              changes.add(delta);
+              return delta.added.isEmpty ? row.future : bulk.future;
+            },
+            onClose: closes.add,
+          ),
+        ),
+      ),
+    );
+    Iterable<bool?> checks() => tester
+        .widgetList<CheckboxListTile>(
+          find.byType(CheckboxListTile),
+        )
+        .map((tile) => tile.value);
+    await tester.tap(find.byIcon(Icons.search));
+    await tester.pumpAndSettle();
+    expect(checks(), [false, false]);
+    await tester.tap(find.text('Select all'));
+    await tester.pumpAndSettle();
+    expect(checks(), [true, true]);
+    expect(changes.single.added, {1, 2});
+    await tester.tap(find.text('Item 2'));
+    await tester.pump();
+    expect(changes, hasLength(1));
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pump();
+    expect(closes, isEmpty);
+    bulk.complete();
+    await tester.pumpAndSettle();
+    expect(checks(), [true, false]);
+    expect(changes.last.removed, {2});
+    row.completeError(StateError('row write failed'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isA<StateError>());
+    expect(find.byType(SearchBar), findsNothing);
+    expect(closes.single.added, {1, 2});
+    expect(closes.single.removed, isEmpty);
+  });
 
   testWidgets('accepted change remains selected and is reported on close', (
     tester,

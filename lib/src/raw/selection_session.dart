@@ -41,6 +41,9 @@ class PickerSelectionSession<K> {
   final Set<K> _explicitlyAdded = <K>{};
   final Set<K> _explicitlyRemoved = <K>{};
 
+  /// Last scheduled write for each ID, shared by row and header actions.
+  final Map<K, Future<void>> writes = {};
+
   Set<K> get openedIds => _openedIds;
 
   void open(Iterable<K> seed) {
