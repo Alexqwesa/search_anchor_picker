@@ -121,6 +121,7 @@ class GenericRawSubPickerTile<T, K> extends StatelessWidget {
   Widget createPicker({
     FutureOr<void> Function(PickerDelta<K> delta)? onChange,
     FutureOr<void> Function(PickerDelta<K> delta)? onClose,
+    VoidCallback? viewOnOpen,
   }) {
     return GenericRawSearchAnchorPicker<T, K>(
       config: config,
@@ -128,6 +129,7 @@ class GenericRawSubPickerTile<T, K> extends StatelessWidget {
       isSelectable: isSelectable,
       onChange: onChange ?? this.onChange,
       onClose: onClose ?? this.onClose,
+      viewOnOpen: viewOnOpen,
       closeSavingBuilder: closeSavingBuilder,
       closeSaveFailedBuilder: closeSaveFailedBuilder,
       headerBuilder: headerBuilder,

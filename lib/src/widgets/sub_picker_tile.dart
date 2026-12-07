@@ -26,7 +26,8 @@ typedef SubPickerOnChange<K> =
 /// each accepted `onChange`. See [SubPickerOnChange] for when to call
 /// `notifyParent()`. `onChange` is not a persist signal when `onClose` is
 /// present. They do not run while the write is in flight. A thrown persist or
-/// Close without saving leaves the parent unchanged. A save that completes
+/// Close without saving skips the deferred effect. Changes already sent via
+/// `notifyParent()` stay in the parent. A save that completes
 /// after disposal is ignored. They do not persist parent selection or create
 /// parent `onChange` / `onClose` deltas.
 enum SubPickerParentSelectionEffect {
@@ -152,9 +153,14 @@ class GenericSubPickerTile<T, K> extends GenericRawSubPickerTile<T, K> {
   Widget createPicker({
     FutureOr<void> Function(PickerDelta<K> delta)? onChange,
     FutureOr<void> Function(PickerDelta<K> delta)? onClose,
+    VoidCallback? viewOnOpen,
   }) {
-    if (onChange != null || onClose != null) {
-      return super.createPicker(onChange: onChange, onClose: onClose);
+    if (onChange != null || onClose != null || viewOnOpen != null) {
+      return super.createPicker(
+        onChange: onChange,
+        onClose: onClose,
+        viewOnOpen: viewOnOpen,
+      );
     }
     if (parentSelectionEffect == SubPickerParentSelectionEffect.none) {
       final user = _onChange;
@@ -168,10 +174,12 @@ class GenericSubPickerTile<T, K> extends GenericRawSubPickerTile<T, K> {
       parentSelectionEffect: parentSelectionEffect,
       userOnChange: _onChange,
       userOnClose: this.onClose,
-      builder: (wrappedOnChange, wrappedOnClose) => super.createPicker(
-        onChange: wrappedOnChange,
-        onClose: wrappedOnClose,
-      ),
+      builder: (wrappedOnChange, wrappedOnClose, beginSession) =>
+          super.createPicker(
+            onChange: wrappedOnChange,
+            onClose: wrappedOnClose,
+            viewOnOpen: beginSession,
+          ),
     );
   }
 }
@@ -193,6 +201,7 @@ class _ParentEffectHost<T, K> extends StatefulWidget {
   final Widget Function(
     Future<void> Function(PickerDelta<K> delta)? onChange,
     FutureOr<void> Function(PickerDelta<K> delta)? onClose,
+    VoidCallback beginSession,
   )
   builder;
 
@@ -261,7 +270,6 @@ class _ParentEffectHostState<T, K> extends State<_ParentEffectHost<T, K>> {
       persist,
       applyEffect: !_notifiedThisSession,
     );
-    _notifiedThisSession = false;
   }
 
   @override
@@ -270,6 +278,7 @@ class _ParentEffectHostState<T, K> extends State<_ParentEffectHost<T, K>> {
     return widget.builder(
       wrapOnChange ? _onChange : null,
       _closePersist ? _onClose : null,
+      () => _notifiedThisSession = false,
     );
   }
 }

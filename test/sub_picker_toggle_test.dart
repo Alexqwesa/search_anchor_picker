@@ -84,6 +84,94 @@ class _Harness {
 }
 
 void main() {
+  testWidgets(
+    'discarding a child save resets parent notification for the next open',
+    (
+      tester,
+    ) async {
+      var immediate = true;
+      final childIds = <int>{};
+      final parentCloses = <PickerDelta<int>>[];
+      PickerConfig<int> config(String prefix) => PickerConfig(
+        itemsLoader: (_, _) async => [1, 2],
+        idOf: (id) => id,
+        labelOf: (id) => '$prefix $id',
+      );
+      final childConfig = config('Child row');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SearchAnchorPicker<int>(
+              config: config('Parent row'),
+              initialSelectedIds: const [],
+              onClose: parentCloses.add,
+              triggerChild: const Text('Parent'),
+              headerBuilder: (_, controller, _) => [
+                SubPickerTile<int>(
+                  title: 'Child',
+                  config: childConfig,
+                  initialSelectedIds: childIds.toList(),
+                  parentController: controller,
+                  parentSelectionEffect: SubPickerParentSelectionEffect.mirror,
+                  onChange: (delta, notifyParent) {
+                    if (immediate) {
+                      childIds.addAll(delta.added);
+                      notifyParent();
+                    }
+                  },
+                  onClose: (delta) {
+                    if (immediate) throw StateError('close failed');
+                    childIds.addAll(delta.added);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      Future<void> tap(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      bool? checked(String label) => tester
+          .widget<CheckboxListTile>(
+            find.widgetWithText(CheckboxListTile, label),
+          )
+          .value;
+      await tap('Parent');
+      expect(checked('Parent row 1'), isFalse);
+      await tap('Child');
+      expect(checked('Child row 1'), isFalse);
+      await tap('Child row 1');
+      expect(checked('Child row 1'), isTrue);
+      expect(checked('Parent row 1'), isTrue);
+      await tester.tap(find.byTooltip('Back').last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isA<StateError>());
+      expect(find.text('Selection not saved'), findsOneWidget);
+      await tap('Close without saving');
+      expect(find.text('Child row 1'), findsNothing);
+      expect(checked('Parent row 1'), isTrue);
+
+      immediate = false;
+      await tap('Child');
+      expect(checked('Child row 1'), isTrue);
+      expect(checked('Child row 2'), isFalse);
+      await tap('Child row 2');
+      expect(checked('Child row 2'), isTrue);
+      expect(checked('Parent row 2'), isFalse);
+      await tester.tap(find.byTooltip('Back').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Child row 2'), findsNothing);
+      expect(checked('Parent row 2'), isTrue);
+      expect(childIds, {1, 2});
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(parentCloses.single.isEmpty, isTrue);
+    },
+  );
+
   testWidgets('failed onChange restores the checkbox', (tester) async {
     final errors = <FlutterErrorDetails>[];
     final previous = FlutterError.onError;
