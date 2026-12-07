@@ -48,7 +48,7 @@ class _CardsGalleryPageState extends State<CardsGalleryPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Each card is one way to use SearchAnchorPicker. The field holds selected people as chips; + add opens the popup. Use the code icon for that card’s source.',
+                    'Open a field to try its picker. The code icon shows a snippet of the settings used in that card.',
                     style: theme.textTheme.bodyLarge,
                   ),
                   for (final section in _sections) ...[

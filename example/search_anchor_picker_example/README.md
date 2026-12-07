@@ -18,7 +18,7 @@ flutter run -d chrome -t lib/main_pending_actions.dart
 ```
 
 Run the scenario-card gallery (chip fields, nested lists, `onClose` /
-`onChange`, per-card source):
+`onChange`, per-card code snippets):
 
 ```sh
 flutter run -d chrome -t lib/main_cards.dart

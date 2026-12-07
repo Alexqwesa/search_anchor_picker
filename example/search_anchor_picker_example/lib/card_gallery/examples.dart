@@ -134,7 +134,6 @@ List<GallerySection> gallerySections() => [
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'Catalog order', selectedFirst: false),
 //   initialSelectedIds: selected.toList(),
-//   selectedFirst: false,
 //   onClose: (result) {
 //     selected
 //       ..addAll(result.added)

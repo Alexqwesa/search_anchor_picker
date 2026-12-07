@@ -51,7 +51,6 @@ const Map<String, String> exampleSources = <String, String>{
   'catalog-order': r'''SearchAnchorPicker<Person>(
   config: peopleConfig(title: 'Catalog order', selectedFirst: false),
   initialSelectedIds: selected.toList(),
-  selectedFirst: false,
   onClose: (result) {
     selected
       ..addAll(result.added)
@@ -633,21 +632,24 @@ SearchAnchorPicker<Person>(
     ),
   ],
 );''',
-  'server-search-default-search-field': r'''final debounce = Debouncer();
-
-Future<List<Person>> searchPeople(String query) {
-  if (query.isEmpty) return api.searchPeople(query);
-  return debounce.run(() => api.searchPeople(query));
-}
-
-SearchAnchorPicker<Person>(
-  initialSelectedIds: selected.toList(),
-  initialSelectedItemCache: cachedPeople,
-  onClose: (result) { /* persist result.added / result.removed */ },
-);
-
-PickerConfig(
-  searchMode: PickerSearchMode.remote,
-  itemsLoader: (context, query) => searchPeople(query),
-);''',
+  'server-search-default-search-field': r'''SearchAnchorPicker<Person>(
+  config: peopleConfig(
+    title: 'Server search, default search field',
+    itemsLoader: _loadPage,
+    searchMode: PickerSearchMode.remote,
+  ),
+  initialSelectedIds: _selected.toList(),
+  initialSelectedItemCache: peopleIn(_selected),
+  isFullScreen: false,
+  viewHintText: 'Search people',
+  viewConstraints: popupConstraints,
+  onClose: (result) {
+    setState(() => applyDelta(_selected, result));
+  },
+  triggerBuilder: (context, open, _) => peopleFieldTrigger(
+    open,
+    _selected,
+    onDeleted: (id) => setState(() => _selected.remove(id)),
+  ),
+) ''',
 };

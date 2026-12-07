@@ -43,7 +43,7 @@ class ExampleCard extends StatelessWidget {
                   child: Text(title, style: theme.textTheme.titleMedium),
                 ),
                 IconButton(
-                  tooltip: 'Source',
+                  tooltip: 'Code snippet',
                   icon: const Icon(Icons.code),
                   onPressed: () => showExampleSource(
                     context,
@@ -88,7 +88,7 @@ Future<void> showExampleSource(
     context: context,
     builder: (context) {
       return AlertDialog(
-        title: Text(title),
+        title: Text('$title code snippet'),
         content: SizedBox(
           width: 560,
           child: ConstrainedBox(
