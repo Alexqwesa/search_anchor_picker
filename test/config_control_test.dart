@@ -360,6 +360,79 @@ void main() {
     expect(cleared.unselectConfirmationBuilder, isNull);
   });
 
+  testWidgets(
+    'clearing config while open detaches the feed and enables the row',
+    (
+      tester,
+    ) async {
+      final feed = ValueNotifier<int>(0);
+      addTearDown(feed.dispose);
+      var loads = 0;
+      var config = PickerConfig<int>(
+        itemsLoader: (_, _) async => [++loads],
+        idOf: (id) => id,
+        labelOf: (id) => 'Row $id',
+        listenable: feed,
+        relatedListItemStatusOf: (_) =>
+            const PickerRelatedListItemStatus(selectable: false),
+      );
+      final closes = <PickerDelta<int>>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (_, update) => SearchAnchorPicker<int>(
+                config: config,
+                initialSelectedIds: const [],
+                onClose: closes.add,
+                headerBuilder: (_, _, _) => [
+                  TextButton(
+                    onPressed: () => feed.value++,
+                    child: const Text('Notify feed'),
+                  ),
+                  TextButton(
+                    onPressed: () => update(() {
+                      config = config.copyWith(
+                        listenable: null,
+                        relatedListItemStatusOf: null,
+                      );
+                    }),
+                    child: const Text('Clear overrides'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      CheckboxListTile row() =>
+          tester.widget<CheckboxListTile>(find.byType(CheckboxListTile));
+      await tester.tap(find.byIcon(Icons.search));
+      await tester.pumpAndSettle();
+      expect(row().onChanged, isNull);
+      expect(find.text('Row 1'), findsOneWidget);
+      await tester.tap(find.text('Notify feed'));
+      await tester.pumpAndSettle();
+      expect(find.text('Row 2'), findsOneWidget);
+      await tester.tap(find.text('Clear overrides'));
+      await tester.pumpAndSettle();
+      expect(row().onChanged, isNotNull);
+      expect(loads, 2);
+      await tester.tap(find.text('Notify feed'));
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+      expect(row().value, isFalse);
+      await tester.tap(find.text('Row 2'));
+      await tester.pumpAndSettle();
+      expect(row().value, isTrue);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchBar), findsNothing);
+      expect(closes.single.added, {2});
+      expect(closes.single.removed, isEmpty);
+    },
+  );
+
   test(
     'copyWith(rebuildListenable: null) clears related-list status listenable',
     () {
