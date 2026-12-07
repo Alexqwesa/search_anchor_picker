@@ -1050,12 +1050,11 @@ class _GenericRawSearchAnchorPickerState<T, K>
     final session = _selection;
     final ids = {...added, ...removed};
     final predecessors = {
-      for (final id in ids)
-        if (session.writes[id] case final pending?) pending,
+      for (final id in ids) ?session.writes[id]?.future,
     };
     final done = Completer<void>();
     for (final id in ids) {
-      session.writes[id] = done.future;
+      session.writes[id] = done;
     }
     _pendingToggles++;
     try {
@@ -1082,6 +1081,7 @@ class _GenericRawSearchAnchorPickerState<T, K>
           if (byId[id] != null) byId[id]!,
       ];
       for (final item in removedItems) {
+        if (!context.mounted) return false;
         if (!await _canUnselect(context, item)) return false;
       }
       if (!mounted || !_open) return false;
@@ -1110,7 +1110,7 @@ class _GenericRawSearchAnchorPickerState<T, K>
       return true;
     } finally {
       for (final id in ids) {
-        if (identical(session.writes[id], done.future)) {
+        if (identical(session.writes[id], done)) {
           session.writes.remove(id);
         }
       }

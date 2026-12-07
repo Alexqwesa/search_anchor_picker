@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:search_anchor_picker/src/raw/picker_selection.dart';
 
@@ -42,7 +44,7 @@ class PickerSelectionSession<K> {
   final Set<K> _explicitlyRemoved = <K>{};
 
   /// Last scheduled write for each ID, shared by row and header actions.
-  final Map<K, Future<void>> writes = {};
+  final Map<K, Completer<void>> writes = {};
 
   Set<K> get openedIds => _openedIds;
 

@@ -2,6 +2,9 @@
 
 * Order overlapping row and bulk saves by ID so rollback preserves accepted
   changes and closing reports the saved selection.
+* Reset deferred parent synchronization on each sub-picker opening, including
+  after a discarded save. Selected field chips announce their selection
+  and identify the person or item in the delete action.
 
 ## 0.2.3
 

@@ -117,8 +117,9 @@ They follow a successful `onClose` by default. If `onClose` is omitted,
 the effect applies after each accepted `onChange`. When `onClose` is also
 set, call `notifyParent()` after every successful `onChange` for immediate
 parent sync, or never in that session. `syncPending` applies
-the update on the next frame. A failed write or Close without saving leaves
-the parent unchanged. The parent search field shows a spinner while the
+the update on the next frame. Discarding a failed close skips the deferred
+update. Each opening starts with a fresh record of immediate notifications.
+The parent search field shows a spinner while the
 child write is in flight; close already waits for in-flight `onChange`.
 These effects do not persist parent selection, update the external parent
 seed, or create a parent `onChange` / `onClose` delta. Consumers with

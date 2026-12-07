@@ -214,7 +214,8 @@ Usual parent sync is that successful `onClose`. When `onClose` is also set,
 call `notifyParent()` after every successfully handled `onChange` if the
 parent should update immediately. Do not call it selectively within one
 open session. If it is never called, the parent effect runs once after a
-successful `onClose`.
+successful `onClose`. Discarding a failed close skips the deferred update.
+Earlier successful calls to `notifyParent()` still apply.
 
 ```dart
 onChange: (delta, notifyParent) async {

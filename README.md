@@ -313,8 +313,9 @@ applies after each accepted `onChange`. When `onClose` is also set, call
 `notifyParent()` after every successfully handled `onChange` if the parent
 should update immediately. Do not call it selectively within one open
 session. If it is never called, the parent effect runs once after a
-successful `onClose`. They do not run while the write is in flight, and
-Close without saving leaves the parent unchanged. They do not save parent
+successful `onClose`. Close without saving skips that deferred update.
+The parent keeps changes already sent by `notifyParent()` in this session.
+Parent effects do not save parent
 selection, update the parent's `initialSelectedIds`, or include those
 changes in the parent's `onChange` / `onClose` deltas. The parent search
 field shows a small spinner while that write is in flight; close already
@@ -425,7 +426,8 @@ baseline.
 Block or confirm unselect with `relatedListItemStatusOf` /
 `PickerUnselectPolicy`. A blocked or cancelled unselect never moves the
 checkbox and never runs `onChange`. Throw from `onChange` to restore a
-checkbox after a failed write.
+checkbox after a failed write. Saves for different IDs can finish in any order.
+A bulk command and a row tap that touch the same ID run in order.
 
 Bulk header commands are ordinary mutations: one delta.
 Save that delta as a single write. A save that loops the IDs turns one
