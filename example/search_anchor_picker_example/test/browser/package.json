@@ -1,0 +1,6 @@
+{
+  "name": "picker-gallery-browser-tests",
+  "private": true,
+  "scripts": { "test": "playwright test" },
+  "devDependencies": { "playwright": "1.65.1" }
+}
