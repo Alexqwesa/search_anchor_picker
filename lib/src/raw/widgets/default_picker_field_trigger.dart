@@ -93,14 +93,7 @@ class DefaultPickerFieldTrigger<K> extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (showSelectedChips)
-                    for (final id in ids)
-                      InputChip(
-                        label: Text(labelOf?.call(id) ?? '$id'),
-                        onPressed: enabled ? onOpen : null,
-                        onDeleted: enabled && onDeleted != null
-                            ? () => onDeleted!(id)
-                            : null,
-                      ),
+                    for (final id in ids) _selectedChip(context, id),
                   TextButton.icon(
                     onPressed: enabled ? onOpen : null,
                     icon: Icon(
@@ -120,6 +113,19 @@ class DefaultPickerFieldTrigger<K> extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _selectedChip(BuildContext context, K id) {
+    final label = labelOf?.call(id) ?? '$id';
+    return InputChip(
+      label: Text(label),
+      selected: true,
+      showCheckmark: false,
+      onPressed: enabled ? onOpen : null,
+      onDeleted: enabled && onDeleted != null ? () => onDeleted!(id) : null,
+      deleteButtonTooltipMessage:
+          '${MaterialLocalizations.of(context).deleteButtonTooltip} $label',
     );
   }
 }

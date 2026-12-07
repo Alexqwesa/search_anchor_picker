@@ -1,8 +1,83 @@
+import 'dart:ui' show CheckedState, Tristate;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:search_anchor_picker/search_anchor_picker.dart';
 
 void main() {
+  testWidgets(
+    'assistive actions open a selected chip and remove only the named person',
+    (
+      tester,
+    ) async {
+      final selected = {1, 2};
+      final closes = <PickerDelta<int>>[];
+      String name(int id) => id == 1 ? 'Ada' : 'Alan';
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (_, update) => SearchAnchorPicker<int>(
+                config: PickerConfig<int>(
+                  itemsLoader: (_, _) async => [1, 2],
+                  idOf: (id) => id,
+                  labelOf: name,
+                ),
+                initialSelectedIds: selected.toList(),
+                onClose: closes.add,
+                triggerBuilder: (_, open, _) => DefaultPickerFieldTrigger<int>(
+                  selectedIds: selected,
+                  labelOf: name,
+                  onOpen: open,
+                  onDeleted: (id) => update(() => selected.remove(id)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      void expectSelected(String label) {
+        final flags = find.semantics
+            .byLabel(label)
+            .evaluate()
+            .single
+            .flagsCollection;
+        if (kIsWeb) {
+          expect(flags.isChecked, CheckedState.isTrue);
+        } else {
+          expect(flags.isSelected, Tristate.isTrue);
+        }
+      }
+
+      expectSelected('Ada');
+      expectSelected('Alan');
+      tester.semantics.tap(find.semantics.byLabel('Ada'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchBar), findsOneWidget);
+      expect(
+        tester
+            .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+            .every((row) => row.value!),
+        isTrue,
+      );
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(closes.single.isEmpty, isTrue);
+      expectSelected('Ada');
+      final removeAda = find.semantics.byPredicate(
+        (node) => node.tooltip == 'Delete Ada' || node.label == 'Delete Ada',
+      );
+      tester.semantics.tap(removeAda);
+      await tester.pumpAndSettle();
+      expect(removeAda, findsNothing);
+      expect(find.text('Ada'), findsNothing);
+      expectSelected('Alan');
+      expect(find.byType(SearchBar), findsNothing);
+      expect(selected, {2});
+    },
+  );
+
   testWidgets('multi-select field shows Add and chips', (tester) async {
     var opened = 0;
     final deleted = <int>[];
