@@ -33,7 +33,7 @@ one item or several, or open a nested picker to edit another list.
 
 ```yaml
 dependencies:
-  search_anchor_picker: ^0.2.3
+  search_anchor_picker: ^0.2.4
 ```
 
 ## Basic picker

@@ -1,4 +1,4 @@
-## Unreleased
+## 0.2.4
 
 * When a row tap and a bulk action change the same item, their saves run in
   order. If one fails, the picker keeps the successful changes when it closes.
