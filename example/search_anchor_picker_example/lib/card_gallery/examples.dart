@@ -21,15 +21,15 @@ class GallerySection {
 
 List<GallerySection> gallerySections() => [
   GallerySection(
-    title: 'Simple parameter variances',
+    title: 'Selection and row settings',
     caption:
-        'Persist timing, selection mode, list order, and per-row related-list flags. Behaviour is otherwise the baseline picker.',
+        'Choose when to save, change the row order, or show which people belong to Directory.',
     cards: [
       const SimpleCard(
         title: 'Close save, multi',
         persistLabel: 'onClose',
         difference:
-            'Baseline. Field chips change only after the popup closes. Toggles inside the popup are not written yet.',
+            'Check or uncheck someone, then close the picker. The field chips update when you close.',
         // source:close-save-multi
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'Close save, multi'),
@@ -48,7 +48,7 @@ List<GallerySection> gallerySections() => [
         title: 'Change save, multi',
         persistLabel: 'onChange',
         difference:
-            'Each accepted toggle writes immediately. Field chips update while the popup is still open.',
+            'Watch the field chips as you check or uncheck someone. Each change saves while the picker is open.',
         // source:change-save-multi
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'Change save, multi'),
@@ -68,7 +68,7 @@ List<GallerySection> gallerySections() => [
         title: 'Single required',
         persistLabel: 'onClose',
         difference:
-            'At most one chip. Tapping another person replaces the selection. The selected row cannot be cleared.',
+            'Choose another person to replace the current chip. Tapping the selected person keeps them selected.',
         // source:single-required
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'Single required'),
@@ -89,7 +89,7 @@ List<GallerySection> gallerySections() => [
         title: 'Single optional',
         persistLabel: 'onClose',
         difference:
-            'At most one chip. Tapping the selected row clears it. Different from Single required.',
+            'Choose one person, or tap the selected person again to clear the field.',
         // source:single-optional
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'Single optional'),
@@ -110,7 +110,7 @@ List<GallerySection> gallerySections() => [
         title: 'Selected first',
         persistLabel: 'onClose',
         difference:
-            'Default list order. Selected rows stay at the top, frozen when the popup opens.',
+            'People selected when you open the picker appear first. Checking another person leaves their row in place.',
         // source:selected-first
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'Selected first', selectedFirst: true),
@@ -129,7 +129,7 @@ List<GallerySection> gallerySections() => [
         title: 'Catalog order',
         persistLabel: 'onClose',
         difference:
-            'selectedFirst is false. Toggles do not move rows. Compare with Selected first.',
+            'With selectedFirst set to false, rows keep their catalog order even when you check or uncheck them.',
         // source:catalog-order
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'Catalog order', selectedFirst: false),
@@ -149,7 +149,7 @@ List<GallerySection> gallerySections() => [
         title: 'Inactive rows',
         persistLabel: 'onClose',
         difference:
-            'Alan is locked, so his row is greyed out and cannot be tapped. A rule known up front reads as an inactive row instead of a checkbox that moves and springs back.',
+            'Alan starts selected and locked. His row is grey, and tapping it leaves him checked.',
         // source:inactive-rows
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(
@@ -173,7 +173,7 @@ List<GallerySection> gallerySections() => [
         title: 'Inactive rows plus onChange',
         persistLabel: 'selectable + onChange',
         difference:
-            'Locked people stay inactive and are skipped by bulk commands. Every other toggle saves immediately.',
+            'Locked rows ignore taps and bulk commands. Changes to other rows save immediately.',
         // source:inactive-rows-plus-onchange
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(
@@ -192,7 +192,7 @@ List<GallerySection> gallerySections() => [
         title: 'Related-list icons',
         persistLabel: 'onClose',
         difference:
-            'DefaultPickerItemTile uses title (name) and subtitle (team). Rows also show member / notMember from a fully known directory. That icon is not the parent checkbox.',
+            'Each row shows a name and team. The person icon shows whether they belong to Directory. The checkbox shows whether you selected them.',
         // source:related-list-icons
 // itemBuilder: (context, person, selected, status, source, toggle) {
 //   return DefaultPickerItemTile(
@@ -233,13 +233,13 @@ List<GallerySection> gallerySections() => [
   GallerySection(
     title: 'Bulk operations',
     caption:
-        'Header buttons call selectFiltered / clearFiltered (current search hits) or selectLoaded / clearLoaded (the whole loaded page). Each command is one PickerDelta. Inactive rows are skipped. Persist it as one write; a loop over ids is what floods the API.',
+        'Use selectFiltered and clearFiltered for search matches, or selectLoaded and clearLoaded for the whole page. Each button sends one PickerDelta covering the rows it changed. Save it in one request. Disabled rows stay as they were.',
     cards: [
       const SimpleCard(
         title: 'Bulk: select / clear search results',
         persistLabel: 'onChange',
         difference:
-            'Select results / Clear results apply to the current search hits. With an empty query that is everyone loaded. Type a name to shrink the set, then Select results — one onChange delta, not one call per person. Field chips update immediately.',
+            'Type a name and tap Select results. Only the matches are selected, and the chips update immediately. Clear results unchecks those same matches. An empty search matches everyone on the loaded page.',
         // source:bulk-select-clear-search-results
 // SearchAnchorPicker<Person>(
 //   onChange: (delta) async {
@@ -266,7 +266,7 @@ List<GallerySection> gallerySections() => [
         title: 'Bulk: select / clear all loaded(not just filtered)',
         persistLabel: 'onChange',
         difference:
-            'Select loaded / Clear loaded ignore the search box and act on the whole itemsLoader page. Search for Linus, then Select loaded: Ada … Radia all check, not just Linus. One delta.',
+            'Search for Linus, then tap Select loaded. Everyone from Ada to Radia is selected in a single change. Clear loaded also applies to the whole page while the search is active.',
         // source:bulk-select-clear-all-loaded-not-just-filtered
 // headerBuilder: (context, controller, items) => [
 //   TextButton(
@@ -288,7 +288,7 @@ List<GallerySection> gallerySections() => [
         title: 'Bulk + onClose',
         persistLabel: 'onClose',
         difference:
-            'Wide popup with a 4-across header: Select / Clear results (current search hits) and Select / Clear loaded (the whole page). Those four are the bulk commands on the controller. Field chips wait until close; onClose is one net delta.',
+            'The wide header fits four buttons in one row. Try selecting the whole page, then clearing just the search results. Close the picker to save the remaining changes together and update the field chips.',
         // source:bulk-onclose
 // SearchAnchorPicker<Person>(
 //   viewConstraints: const BoxConstraints(
@@ -334,7 +334,7 @@ List<GallerySection> gallerySections() => [
         title: 'Bulk skips inactive rows',
         persistLabel: 'onChange',
         difference:
-            'Alan is locked. Select results / Select loaded skip him. He stays unchecked and grey. Bulk is not a way around selectable: false.',
+            'Try Select results or Select loaded. Alan stays unchecked because his row has selectable set to false.',
         // source:bulk-skips-inactive-rows
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(
@@ -390,13 +390,13 @@ List<GallerySection> gallerySections() => [
   GallerySection(
     title: 'Styling',
     caption:
-        'Popup chrome, field layout, empty copy, and the saving overlay. Selection behaviour is the baseline close-save unless the card says otherwise.',
+        'Try a full-screen picker, change the field layout and empty messages, or customize the saving indicator. These examples save on close unless the card says otherwise.',
     cards: [
       const SimpleCard(
         title: 'Full-screen popup',
         persistLabel: 'onClose',
         difference:
-            'isFullScreen is true even on desktop. Close with the back control, not by tapping outside.',
+            'This picker opens full screen even on desktop. Use Back to close it.',
         // source:full-screen-popup
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'Full-screen popup'),
@@ -413,7 +413,7 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: anchored nested popups',
         persistLabel: 'onClose',
         difference:
-            'isFullScreen is false, so the menu is anchored to the field. Directory and Watchlist sit in the header; the short main people list is below them. Open each sublist: they use different menuOffset and viewConstraints. Tap outside to dismiss.',
+            'The popup opens at the field. Above the people list, open Directory and then Watchlist to compare their sizes and offsets. Tap outside a popup to close it.',
         // source:unrelated-anchored-nested-popups
 // SearchAnchorPicker<Person>(
 //   isFullScreen: false,
@@ -491,7 +491,7 @@ List<GallerySection> gallerySections() => [
         title: 'Multiline field',
         persistLabel: 'onClose',
         difference:
-            'Same close-save behaviour as the baseline, but the field starts with many chips and grows past one line.',
+            'The selected chips wrap onto several lines. Changes appear in the field when you close the picker.',
         // source:multiline-field
 // SearchAnchorPicker<Person>(
 //   initialSelectedIds: const [1, 3, 4, 6, 7, 8, 9, 10, 11, 12],
@@ -505,7 +505,7 @@ List<GallerySection> gallerySections() => [
         title: 'Field without chips',
         persistLabel: 'onClose',
         difference:
-            'DefaultPickerFieldTrigger with showChips: false. Tapping the outlined field or Add still opens the picker. Selected people are not shown on the field.',
+            'With showChips set to false, the outlined field hides the selected chips. Tap the field or Add to see who is selected.',
         // source:field-without-chips
 // SearchAnchorPicker<Person>(
 //   triggerBuilder: (context, open, _) => DefaultPickerFieldTrigger<int>(
@@ -526,7 +526,7 @@ List<GallerySection> gallerySections() => [
         title: 'Custom saving wrap',
         persistLabel: 'onClose (slow)',
         difference:
-            'A slow onClose uses closeSavingBuilder: dimmed popup, circular progress, and Writing members… instead of the default Saving… overlay.',
+            'Close the picker after a change. While onClose saves, closeSavingBuilder dims the popup and shows a spinner with “Writing members…” in place of the usual “Saving…” message.',
         // source:custom-saving-wrap
 // SearchAnchorPicker<Person>(
 //   onClose: (result) async {
@@ -568,15 +568,15 @@ List<GallerySection> gallerySections() => [
   GallerySection(
     title: 'Nested list logic',
     caption:
-        'Direct: the parent shows sublist members; uncheck in a sublist and they leave the parent unless parent-checked stays. Reverse: checking the parent makes people appear or become checkable in sublists. Unrelated: sublist membership is separate — the card subtitle, or a shared field of extra chips (not the main list, not a subtitle).',
+        'In the direct examples, sublist membership determines who appears in the parent. In the reverse examples, checking a parent row changes who appears or can be checked in a sublist. Independent sublists show membership in the subtitle or as extra field chips.',
     cards: [
       const SimpleCard(
         title: 'Selected stay in this open list',
         persistLabel: 'onClose',
         difference:
-            'The field chips are the selection. The popup must keep showing those people so you can uncheck them, even when they are not in the searchable catalog.\n\n'
-            'This catalog is Ada … Knuth. The field starts with Ada (in catalog), Linus, and Radia (outside it). Open: Linus and Radia are in the list because itemsLoader unions the current chips. Uncheck Radia: she stays in this open overlay — the loaded snapshot does not drop her mid-session. Close: her chip is gone. Open again: she is neither selected nor in the catalog, so she disappears. Linus still appears because he still has a chip.\n\n'
-            'Compare with Hidden selected ID: without a cache that card used to keep Radia selected with no row. It now passes initialSelectedItemCache so she appears under Selected.',
+            'Ada, Linus, and Radia start selected. The catalog runs from Ada to Knuth. The loader adds Linus and Radia so you can still uncheck them.\n\n'
+            'Uncheck Radia. Her row stays visible until you close the picker, so you can change your mind. Close and reopen. Her chip and row are gone, while Linus still has both.\n\n'
+            'Compare this with Hidden selected ID, which can show Radia under Selected using initialSelectedItemCache.',
         // source:selected-stay-in-this-open-list
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(
@@ -604,7 +604,7 @@ List<GallerySection> gallerySections() => [
         title: 'Direct: sublist uncheck leaves the parent',
         persistLabel: 'child onChange, parent onClose',
         difference:
-            'Direct logic. Each sublist is a different 3–7 person catalog (Directory Ada…Guido, Watchlist Grace…Anders, Team Katherine…Radia). The parent list is the union of their checked rows (about 7). Uncheck someone in a sublist: they uncheck on the parent, leave the list, and drop from the field chips.\n\n'
+            'The parent starts with seven people drawn from Directory, Watchlist, and Team. Each sublist has its own catalog. Uncheck a member in a sublist and their parent row and field chip disappear.\n\n'
             'Try Alan in Directory, Linus in Watchlist, or Knuth in Team.',
         // source:direct-sublist-uncheck-leaves-the-parent
 // SearchAnchorPicker<Person>(
@@ -632,8 +632,8 @@ List<GallerySection> gallerySections() => [
         title: 'Direct: parent-checked stays',
         persistLabel: 'child onChange, parent onClose',
         difference:
-            'Direct logic with a stay rule. Stay is whoever is currently checked on the parent, including in-session parent toggles — not a rebuild from field chips ∪ every sublist member.\n\n'
-            'Uncheck Ada in Directory: she is parent-checked, so her parent checkbox and field chip stay. Uncheck Linus in Watchlist: he is only a sublist extra, so he leaves the parent list and is not added as a chip. Uncheck Ada on the parent first, then in Directory: she is no longer parent-checked and does not get checked again.',
+            'The parent keeps anyone currently checked there, including people you check during this opening.\n\n'
+            'Remove Ada from Directory. Her parent checkbox and chip stay. Remove Linus from Watchlist and he disappears because he was only a Watchlist member. To remove Ada from both, uncheck her in the parent first and then in Directory.',
         // source:direct-parent-checked-stays
 // onChange: (delta) {
 //   final unionBefore = {...sublistUnion};
@@ -657,8 +657,8 @@ List<GallerySection> gallerySections() => [
         title: 'Reverse: parent check appears in sublists',
         persistLabel: 'parent onClose, child onChange',
         difference:
-            'Reverse logic. The main list is Ada … Margaret (5). Each sublist only loads people from its own catalog who are currently checked on the parent.\n\n'
-            'The field starts with Ada and Katherine: Directory opens with Ada, Team with Katherine, Watchlist is empty (neither is in that catalog). Check Grace on the parent: she appears in Watchlist only.',
+            'The main list has five people, from Ada to Margaret. Each sublist shows only people from its own catalog who are checked in the parent.\n\n'
+            'Ada starts in Directory and Katherine in Team. Watchlist starts empty. Check Grace in the parent, then open Watchlist to see her there.',
         // source:reverse-parent-check-appears-in-sublists
 // SubPickerTile<Person>(
 //   config: peopleConfig(
@@ -678,7 +678,7 @@ List<GallerySection> gallerySections() => [
         title: 'Reverse: parent check unlocks sublists',
         persistLabel: 'parent onClose, child onChange',
         difference:
-            'Reverse logic. Each sublist lists its own 3–7 people. A row is checkable only after that person is selected on the parent. Ada starts unlocked in Directory, Katherine in Team. Alan is grey in Directory until you check him on the parent. Grace is grey in Watchlist until you check her.',
+            'Each sublist shows its own catalog, but only people checked in the parent can be selected. Ada starts available in Directory and Katherine in Team. Check Alan in the parent to enable his Directory row, or Grace to enable her Watchlist row.',
         // source:reverse-parent-check-unlocks-sublists
 // SubPickerTile<Person>(
 //   config: peopleConfig(
@@ -697,7 +697,7 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: sublists in the card subtitle',
         persistLabel: 'parent onClose, child onChange',
         difference:
-            'Unrelated logic. The short main list (Ada … Margaret) does not follow sublist checks. Directory, Watchlist, and Team are different 3–7 person catalogs; membership only updates the card subtitle. Field chips are the parent selection only.',
+            'Directory, Watchlist, and Team each have their own catalog. Change a membership and watch the card subtitle update. The main list still runs from Ada to Margaret, and the field chips show the parent selection.',
         // source:unrelated-sublists-in-the-card-subtitle
 // headerBuilder: (context, controller, items) => [
 //   SubPickerTile<Person>(
@@ -722,7 +722,7 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: shared field',
         persistLabel: 'child onChange, parent onClose',
         difference:
-            'Unrelated logic, shared field. Directory, Watchlist, and Team are different 3–7 person catalogs. They do not change the main list (Ada … Margaret stays) and there is no Directory subtitle. Checking Linus in Watchlist only adds a field chip alongside Ada and Katherine. Uncheck him in Watchlist, or tap the chip X: both use the same sublist write, so the extra chip is gone. The parent popup still has no Linus row.',
+            'Check Linus in Watchlist. His chip appears beside Ada and Katherine, even though the main list still runs from Ada to Margaret. This card shows membership in the field instead of a Directory subtitle. Remove his chip or uncheck him in Watchlist to make the same membership change.',
         // source:unrelated-shared-field
 // void writeSublist(Set<int> ids, PickerDelta<int> delta) {
 //   applyDelta(ids, delta); // same persist as the child onChange
@@ -742,8 +742,8 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: block unselect while on parent',
         persistLabel: 'parent onClose, child onChange',
         difference:
-            'Unrelated membership, with a guard: Directory cannot drop someone who is still checked on the parent. Ada starts on the field, so her Directory unselect is blocked. Alan is directory-only and can leave.\n\n'
-            'Watchlist and Team are independent and have no guard.',
+            'Try removing Ada from Directory while she is checked in the parent. Her Directory checkbox stays checked. Alan belongs only to Directory, so you can remove him.\n\n'
+            'Watchlist and Team allow removals independently.',
         // source:unrelated-block-unselect-while-on-parent
 // relatedListItemStatusOf: (person) => PickerRelatedListItemStatus(
 //   unselectPolicy: parent.pendingIds.contains(person.id)
@@ -758,7 +758,7 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: confirm unselect while on parent',
         persistLabel: 'parent onClose, child onChange',
         difference:
-            'Unrelated membership, with a confirm guard. Removing Ada from Directory asks first because she is on the field. Alan (directory only) unchecks with no dialog.',
+            'Remove Ada from Directory to see the confirmation prompt. She is also selected in the parent. Removing Alan takes one tap because he belongs only to Directory.',
         // source:unrelated-confirm-unselect-while-on-parent
 // unselectPolicy: parent.pendingIds.contains(person.id)
 //     ? PickerUnselectPolicy.confirm
@@ -772,13 +772,13 @@ List<GallerySection> gallerySections() => [
   GallerySection(
     title: 'Nested picker structure',
     caption:
-        'Unrelated nesting: sibling and nested SubPickerTiles, child selection modes, and which callback writes. Parent/sublist coupling lives in Nested list logic.',
+        'Open a sublist from the main picker, or open Favorites from inside Directory. The cards show which picker saves each change. See Nested list logic for examples where one list affects another.',
     cards: [
       const NestedCard(
         title: 'Unrelated: nested directory',
         persistLabel: 'onClose (both)',
         difference:
-            'A Directory and Watchlist SubPickerTile manage membership. Parent checkboxes do not follow sublist add/remove.',
+            'Open Directory or Watchlist, change its membership, and close it to save. The parent keeps its own selection.',
         // source:unrelated-nested-directory
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'People'),
@@ -826,7 +826,7 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: nested sublist inside sublist',
         persistLabel: 'child onChange, grandchild onChange',
         difference:
-            'Favorites is a SubPickerTile inside Directory. Membership lists: people, Directory, Watchlist, and Favorites.',
+            'Open Directory, then open Favorites inside it. Favorites and Directory each save their own membership. Watchlist is another sublist in the main picker.',
         // source:unrelated-nested-sublist-inside-sublist
 // SubPickerTile<Person>(
 //   title: 'Directory membership',
@@ -867,7 +867,7 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: child blocks in-use',
         persistLabel: 'child onChange, parent onClose',
         difference:
-            'Directory unselect is blocked when the person is in use: Alan and Margaret have the in-use flag, and Ada is on the field (both lists). Grace can still be added and removed. The policy runs in the child; the parent list stays tappable.',
+            'Try unchecking Alan or Margaret in Directory. Both are in use. Ada is also protected because she is selected in the parent. You can still add and remove Barbara in Directory and edit the parent normally.',
         // source:unrelated-child-blocks-in-use
 // SubPickerTile<Person>(
 //   title: 'Directory membership',
@@ -890,7 +890,7 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: child confirms unselect',
         persistLabel: 'child onChange, parent onClose',
         difference:
-            'Removing a directory member who is in use or still on the field asks for confirmation. Try Ada (chip) or Alan (in-use). Cancel leaves the child checkbox selected. Grace has no prompt.',
+            'Try removing Ada, who is selected in the parent, or Alan, who is in use. Cancel keeps the Directory row checked. Add and remove Barbara to try the same action without a prompt.',
         // source:unrelated-child-confirms-unselect
 // SubPickerTile<Person>(
 //   title: 'Directory membership',
@@ -913,7 +913,7 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: child with inactive rows',
         persistLabel: 'child onChange, parent onClose',
         difference:
-            'Locked people (Alan) are inactive inside the directory sublist only. The parent list still allows them.',
+            'Alan is locked in Directory. You can still change his checkbox in the parent.',
         // source:unrelated-child-with-inactive-rows
 // SubPickerTile<Person>(
 //   title: 'Directory membership',
@@ -960,7 +960,7 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: parent close, child change',
         persistLabel: 'parent onClose, child onChange',
         difference:
-            'Directory membership writes on each child toggle. Parent field chips wait until the parent popup closes. No parent checkbox coupling.',
+            'Each tap in Directory saves its membership. Changes to the parent selection appear as chips when you close the parent picker.',
         // source:unrelated-parent-close-child-change
 // SearchAnchorPicker<Person>(
 //   onClose: (result) { /* write selected */ },
@@ -980,7 +980,7 @@ List<GallerySection> gallerySections() => [
         title: 'Unrelated: parent change, nested independent',
         persistLabel: 'parent onChange, child onChange',
         difference:
-            'Parent field chips update on each parent toggle. Directory writes live too. No checkbox coupling.',
+            'Both pickers save each tap. Parent taps update the field chips, and Directory taps update only its membership.',
         // source:unrelated-parent-change-nested-independent
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'People'),
@@ -1003,7 +1003,7 @@ List<GallerySection> gallerySections() => [
         title: 'Direct: mirror plus parent onChange',
         persistLabel: 'parent onChange, child onChange',
         difference:
-            'Direct logic. Sublist deltas mirror into open parent checkboxes and the parent list reloads. Parent row toggles also write the field immediately. Mirror still does not create a parent onChange delta.',
+            'Change a sublist and watch the parent reload with the matching boxes checked or unchecked. Tapping a parent row updates the field immediately. Only taps or bulk commands in the parent trigger its onChange.',
         // source:direct-mirror-plus-parent-onchange
 // SearchAnchorPicker<Person>(
 //   onChange: (delta) { /* parent row/bulk only */ },
@@ -1027,15 +1027,15 @@ List<GallerySection> gallerySections() => [
     ],
   ),
   GallerySection(
-    title: 'Fail handling, partial load, and server search',
+    title: 'Save errors, partial results, and server search',
     caption:
-        'Thrown saves and incomplete itemsLoader pages. searchMode defaults to local: load once, filter the snapshot. remote reloads with query and trusts the page. hybrid does both. Missing selected IDs stay selected; pass initialSelectedItemCache to give them a Selected row, including when the loader throws.',
+        'Try a failed save or a partial results page. Local search filters the loaded page, remote search fetches matches, and hybrid search also filters those matches. Selected IDs survive a failed load. Supply initialSelectedItemCache to keep their rows visible under Selected.',
     cards: [
       const SimpleCard(
         title: 'API fail close',
         persistLabel: 'onClose throw',
         difference:
-            'Turn on “API fail close”, then change a row and close. This example does not throw on an empty delta — check result.isEmpty in onClose if there is nothing to write. After a failed save, Keep editing returns to the list; Close without saving dismisses the popup.',
+            'With “API fail close” checked, change a row and close the picker. Choose Keep editing to return to the list or Close without saving to dismiss it. Closing with no changes succeeds because onClose skips the write when result.isEmpty.',
         // source:api-fail-close
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'API fail close'),
@@ -1059,7 +1059,7 @@ List<GallerySection> gallerySections() => [
         title: 'API fail change',
         persistLabel: 'onChange throw',
         difference:
-            'Turn on “API fail change”. The checkbox moves, the save waits 0.5s, then a snackbar reports the failure and the checkbox restores (unchecks again if you had selected someone).',
+            'With “API fail change” checked, tap a row. After half a second a snackbar reports the failed save and the checkbox returns to its previous state.',
         // source:api-fail-change
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(title: 'API fail change'),
@@ -1089,7 +1089,7 @@ List<GallerySection> gallerySections() => [
         title: 'API fail search',
         persistLabel: 'itemsLoader throw',
         difference:
-            'Turn on “API fail search”. Open the popup: itemsLoader waits 0.5s then throws. The retry error stays on top, and Ada and Grace still appear under Selected because initialSelectedItemCache already resolved them. A failed search page is not an empty selection. Turn the checkbox off and retry to load the catalog.',
+            'With “API fail search” checked, open the picker. After half a second the load fails. Ada and Grace still appear under Selected because initialSelectedItemCache has their records. Turn off the simulated failure and use Retry to load the catalog.',
         // source:api-fail-search
 // SearchAnchorPicker<Person>(
 //   initialSelectedIds: selected.toList(),
@@ -1114,7 +1114,7 @@ List<GallerySection> gallerySections() => [
         title: 'API fail close (custom dialog)',
         persistLabel: 'onClose throw',
         difference:
-            'closeSaveFailedBuilder replaces the default dialog. Keep editing returns to the list. Close without saving dismisses. This example still runs onClose for an empty delta; it only throws when there is something to write.',
+            'Change a row and close the picker to see the custom closeSaveFailedBuilder dialog. Keep editing returns to the list. Close without saving dismisses the popup. With no changes, onClose skips the write and the picker closes normally.',
         // source:api-fail-close-custom-dialog
 // SearchAnchorPicker<Person>(
 //   onClose: (result) {
@@ -1137,10 +1137,10 @@ List<GallerySection> gallerySections() => [
         title: 'Hidden selected ID',
         persistLabel: 'onClose',
         difference:
-            'The loaded page is the first four people (Ada, Alan, Grace, Katherine). The chips are Ada (on that page) and Radia (not on it). Radia stays selected. The app keeps that off-page initial selection itself; this example only shows how to inject it.\n\n'
-            'In list: Radia is on the loaded page, and she stays there after you uncheck her. If selected: she is injected only while she is still selected. Section: she is not on the page, and initialSelectedItemCache puts her in a Selected section. No: she is not shown in the list at all. Uncheck her in Section: the row stays until close so you can undo.\n\n'
-            'A bookmark icon marks people the app kept who did not come from itemsLoader. Page rows use the person icon.\n\n'
-            'Leave “Show warning on hidden chip” on and tap Radia’s chip X while she is not on this page: a warning asks before the field drops her. Ada’s chip has no prompt — she is on the loaded page. Turn the checkbox off to remove a hidden chip immediately.',
+            'Ada and Radia start selected. The first page contains Ada, Alan, Grace, and Katherine. The app keeps Radia’s record so you can try four ways of showing someone outside that page.\n\n'
+            '“In list” adds Radia to the loaded rows, even after you uncheck her. “If selected” adds her while she’s selected. “Section” uses initialSelectedItemCache to show her under Selected, where you can undo an uncheck until close. “No” hides her row and keeps her chip.\n\n'
+            'A bookmark marks a person the app kept from outside the page. Page rows have a person icon.\n\n'
+            'With “Show warning on hidden chip” on, tap the X on Radia’s chip to see the confirmation. Ada is on the page, so her chip needs no confirmation. Turn the warning off to remove an off-page chip immediately.',
         // source:hidden-selected
 // // The app keeps the old initial selection. itemsLoader still returns only
 // // the page. Inject kept people who are not on that page.
@@ -1214,9 +1214,8 @@ List<GallerySection> gallerySections() => [
         title: 'Related-list + unknown',
         persistLabel: 'child onClose, parent onClose',
         difference:
-            'The main list does not have a full directory. A filled person icon means the Directory sublist has already seen that person (Ada, Margaret). Everyone else is unknown (search icon) — not “not a member”. Unselect is still allowed.\n\n'
-            'The main list does not have a full directory. A filled person icon means Directory already contains that person (Ada, Margaret). Everyone else is unknown (search icon), not “not a member”. Those people can appear as rows; membership is not a parent checkbox.\n\n'
-            'Close Directory writes only IDs you added in that session onto the field and parent checks. An empty close does not select Margaret or put Ada back. Add Alan in Directory, then close: he is checked and becomes a known member.',
+            'Directory has confirmed Ada and Margaret as members, so their rows have filled person icons. A search icon means membership is still unknown. You can check or uncheck either kind of row.\n\n'
+            'Add Alan in Directory, then close it. He gets a field chip, a checked parent row, and a filled membership icon. Closing Directory without any edits leaves Margaret and Ada as they were.',
         // source:related-list-unknown
 // SearchAnchorPicker<Person>(
 //   config: peopleConfig(

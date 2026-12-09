@@ -18,18 +18,18 @@ import 'package:search_anchor_picker/src/related_list_item.dart';
 typedef SubPickerOnChange<K> =
     FutureOr<void> Function(PickerDelta<K> delta, void Function() notifyParent);
 
-/// Optional effect that a sub-picker result applies to parent pending selection.
+/// Which child edits to copy into the open parent's checkboxes.
 ///
 /// Auxiliary-list membership and parent selection are independent by default.
-/// The usual path updates the open parent's pending checkboxes after a
-/// successful `onClose`. If `onClose` is omitted, the effect applies after
-/// each accepted `onChange`. See [SubPickerOnChange] for when to call
-/// `notifyParent()`. `onChange` is not a persist signal when `onClose` is
-/// present. They do not run while the write is in flight. A thrown persist or
-/// Close without saving skips the deferred effect. Changes already sent via
-/// `notifyParent()` stay in the parent. A save that completes
-/// after disposal is ignored. They do not persist parent selection or create
-/// parent `onChange` / `onClose` deltas.
+/// With a child `onClose`, the parent updates after the save succeeds. With
+/// only `onChange`, it updates after each accepted change. To update immediately
+/// when using both callbacks, see [SubPickerOnChange].
+///
+/// Choosing Close without saving skips the deferred update. Changes already
+/// sent by `notifyParent()` stay in the parent. Each opening tracks its own
+/// notifications, and the picker ignores saves that finish after disposal.
+/// Mirroring changes only the open checkboxes. The app owns parent persistence,
+/// and the parent's `onChange` and `onClose` report only its own edits.
 enum SubPickerParentSelectionEffect {
   /// Do not modify the parent picker's pending selection.
   none,

@@ -2,8 +2,6 @@
 
 ## Architecture
 
-The package is split between core behavior and optional visual defaults.
-
 - `GenericSearchAnchorPicker<T, K>` owns popup placement, focus, search loading,
   animation, keyboard handling, related-list status, and callback lifecycle.
 - `PickerSelectionSession<K>` owns the open snapshot, current pending IDs, and
@@ -12,9 +10,8 @@ The package is split between core behavior and optional visual defaults.
   surrounding popup surface or list layout. Missing selected rows from
   `initialSelectedItemCache` render in a Selected section (including as a
   fallback under a load error); search applies only to Results.
-- `GenericPickerController<T, K>` exposes pending selection state, explicit-delta
-  bulk operations, and
-  pending synchronization to header code.
+- Header widgets use `GenericPickerController<T, K>` to read the current
+  selection, select or clear several rows, or mirror a change saved elsewhere.
 - `SubPickerTile` is the optional nested-picker convenience widget, including
   parent-selection effects.
 - Default view widgets, tooltip helpers, field trigger, and feedback UI are exported by
@@ -48,35 +45,36 @@ tests compare theme resolution, constraints, platform behavior, and placement.
 
 ## Loading and lifecycle
 
-Configuration identity and data revision are intentionally separate. Replacing
-`PickerConfig` binds to one picker (`copyWith` is unbound). Replacing it
-rebinds its control callbacks and, when necessary, its open-only
-`Listenable` subscription without loading. Loads occur only on open, explicit
-controller refresh, a configured `Listenable` notification, a changed
-`reloadKey` while open, or default search-field text when `searchMode` is
-`remote` or `hybrid` (`itemsLoader(context, query)`). `local` (default) loads
-once and filters the snapshot with `searchTermsOf`. `remote` shows the
-returned page as-is. `hybrid` reloads, then filters that page locally.
-Same-frame `reloadKey` changes are coalesced, and the
-next open always uses the latest loader. `queryController` is query
-text (`TextEditingController`). Overlay control is `PickerConfig.open` /
-`close` / `isAttached` / `isOpen`.
+Each `PickerConfig` binds to one picker. Use `copyWith` for an unbound copy.
+Replacing the config rebinds its controls and any open `Listenable`
+subscription. The next opening uses the latest loader.
 
-Each load receives a generation number. Only the newest generation may publish
-items or errors, so a slow previous request cannot overwrite a newer server page.
-Closing or disposing increments the generation and removes the overlay
-synchronously. Loading, error-with-retry, and empty states are explicit and each
-has an optional builder.
+While open, the picker reloads on a controller refresh, a configured
+`Listenable` notification, or a change to `reloadKey`. Multiple key changes
+in one frame produce one reload. In `remote` and `hybrid` modes, changing
+the query also calls `itemsLoader(context, query)`. Remote search displays
+the returned page. Hybrid search filters it with `searchTermsOf`. The default
+`local` mode filters the items already loaded.
 
-Close is idempotent. The selection result and callback references are captured
-once, the overlay is removed, and persistence callbacks run after the frame.
-Callback failures are reported through `FlutterError` while cleanup still
-completes, leaving the picker reusable.
+`queryController` is the field's `TextEditingController`.
+`PickerConfig.open` and `close` control the popup. `isAttached` and
+`isOpen` report whether the picker is bound and the popup is visible.
+
+Each load receives a generation number. The picker accepts items or errors
+only from the latest generation. Removing the overlay on close or disposal
+invalidates pending loads. Loading, empty results, and errors with a retry
+button each have an optional builder.
+
+Closing waits for pending row and bulk saves, then calls `onClose` with the
+session result. The overlay stays visible during the save and ignores
+repeated close requests. On success the picker removes the overlay and
+releases its resources. On failure it reports the error through `FlutterError`
+and lets the user keep editing or close without saving.
 
 ## Selection rules
 
-`itemsLoader` is a display result, never deletion truth. Pending IDs are not
-intersected with loaded IDs.
+`itemsLoader` supplies rows to display. A selected ID stays selected even
+when a search, page change, or load error leaves it out of the results.
 
 `PickerRelatedListItemStatus`, supplied by `relatedListItemStatusOf`, describes
 auxiliary-list membership and unselect policy based on related-list usage.
@@ -86,56 +84,45 @@ page; an authoritative per-item flag can establish membership without loading
 the whole auxiliary list. The optional `relatedListItemStatusListenable`
 subscription exists only while open and repaints rows without loading data.
 
-Row toggles, `setSelected`, and loaded/filtered bulk controller commands record
-only IDs they actually change as `added` or `removed`. A bulk command is one
-delta over every loaded or filtered ID and takes the row-toggle pipeline
-unchanged: gate, pending update, `onChange`, and the session's `onClose`. The
-per-ID request risk lives in the application's `onChange`, which is where it
-is documented. Parent updates to
-`initialSelectedIds` may reseed pending state. `syncPending` symmetrically applies
-an external add/remove delta to only the currently open picker's pending IDs; it
-does not mutate the external seed. Neither operation creates a new persistence
-delta. Reopening starts a new selection session from the latest external seed
-and clears old intent. `onChange` does not consume that intent: `onClose` is
-always the net versus the open seed, even when `onChange` already ran. A later
-`initialSelectedIds` reseed updates checkboxes only; it does not invent or
-drop recorded intent. Select
-then deselect nets to empty `onClose`; each accepted toggle still fires
-`onChange`. Persist in only one of them.
+Row taps, `setSelected`, and bulk commands all check the selection policy,
+update the checkboxes, and call `onChange` with the affected IDs. A bulk
+command produces one delta, which the app can save in one request. A failed
+write restores the affected checkboxes. Writes that share an ID run in order.
 
-Persist `added` and `removed`. A load error or empty search is not a deletion.
-`initialSelectedIds` is only the seed for the next open.
+Each opening starts a session from `initialSelectedIds`. The parent can
+replace those IDs while the popup is open. It can also use `syncPending` to
+check or uncheck IDs saved elsewhere, leaving the external selection alone.
+Both operations update the display and preserve the record of user edits.
+
+`onClose` reports the net user edits against the selection at opening.
+Checking and then unchecking a row produces two `onChange` calls and cancels
+out at close. Use one of the two callbacks to persist `added` and `removed`.
 
 ## Nested menus
 
-`SubPickerTile` forwards all focused visual builders and SearchAnchor-style view
-options. Parent selection and sub-list membership are independent by default.
-`SubPickerParentSelectionEffect` defaults to `none`. Its opt-in `selectAdded`,
-`deselectRemoved`, and `mirror` values apply either or
-both sides of a successful child persist into the open parent's pending set.
-They follow a successful `onClose` by default. If `onClose` is omitted,
-the effect applies after each accepted `onChange`. When `onClose` is also
-set, call `notifyParent()` after every successful `onChange` for immediate
-parent sync, or never in that session. `syncPending` applies
-the update on the next frame. Discarding a failed close skips the deferred
-update. Each opening starts with a fresh record of immediate notifications.
-The parent search field shows a spinner while the
-child write is in flight; close already waits for in-flight `onChange`.
-These effects do not persist parent selection, update the external parent
-seed, or create a parent `onChange` / `onClose` delta. Consumers with
-separate parent-selection persistence must save that change in `onChange`
-or `onClose` and handle failures.
+`SubPickerTile` forwards the visual builders and SearchAnchor-style view
+options. With the default `SubPickerParentSelectionEffect` of `none`, child
+membership changes leave the parent selection alone. Use `selectAdded` to
+check new members in the parent, `deselectRemoved` to uncheck former members,
+or `mirror` for both.
+With a child `onClose`, the effect runs once after a successful close-time
+save. With only `onChange`, it runs after each accepted change. When both
+callbacks are present, the child can call `notifyParent()` after every
+successful `onChange` to apply the effect immediately. Otherwise it should
+leave that call out for the whole opening.
+
+The parent search field shows a spinner during the child save. On the next
+frame, `syncPending` applies the update if the original parent session is
+still open. Discarding a failed close skips the deferred update. Changes
+already sent to the parent stay checked or unchecked. Each child opening
+tracks its own notifications.
+
+The effect updates the parent's checkboxes without generating a parent
+`onChange` or `onClose` delta. Apps that store parent selection separately
+must also save the parent record and update the IDs used on its next opening.
 
 `SubPickerTile` forwards `onChange` (`PickerDelta`),
 `onClose`, `closeSavingBuilder`, `closeSaveFailedBuilder`, and `headerBuilder`.
-Accepted deltas share one apply pipeline for rows and bulk commands. The picker
-notifies; the application persists. Unselect policy runs before the checkbox
-moves. A thrown `onChange` restores the checkbox and skips parent sync. A
-blocked or cancelled unselect never applies. Close waits for `onClose`; a thrown
-`onClose` keeps the overlay open, does not parent-sync, and asks whether to
-keep editing. Pending work defers close. Deferred
-controller updates are session-guarded so late child callbacks cannot mutate a
-closed or reopened parent.
 
 Nested overlays use no follower layers or permanent trigger keys. This avoids the
 paint-transform failures that can occur when editing a search field under a

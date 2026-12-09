@@ -1,10 +1,7 @@
 # Raw picker layer (maintenance)
 
-This document is for people changing this package. It is not a consumer
-integration guide.
-
-Consumer apps and consumer agents should use only the finished public types
-from `package:search_anchor_picker/search_anchor_picker.dart` and
+Apps import the public types from
+`package:search_anchor_picker/search_anchor_picker.dart` and
 `package:search_anchor_picker/widgets.dart`:
 
 - `SearchAnchorPicker` / `GenericSearchAnchorPicker`
@@ -21,10 +18,9 @@ and are not a published import.
 
 ## Why the split exists
 
-The raw layer is the pre-status picker: overlay, search, selection session,
-load lifecycle, and builder hooks. The main library wraps it with related-list
-status, membership icons, per-item unselect policy, and parent/child selection
-effects.
+The raw layer owns the overlay, search, selection session, loading, and
+builder hooks. The public wrappers add related-list status, membership icons,
+per-item unselect policies, and parent checkbox updates.
 
 | Concern | Layer | Types |
 | --- | --- | --- |
@@ -36,10 +32,9 @@ effects.
 
 ## Libraries
 
-- `lib/search_anchor_picker.dart` — published product API.
-- `lib/widgets.dart` — published default and convenience widgets.
-- `lib/src/raw/` — raw implementation. Import these files from package
-  code and internal tests only.
+- `lib/search_anchor_picker.dart` exports the picker API.
+- `lib/widgets.dart` exports default and convenience widgets.
+- `lib/src/raw/` contains implementation code for the package and its tests.
 
 ## Source map
 
@@ -54,9 +49,8 @@ effects.
 - `lib/src/picker_config.dart`: public config wrapping the raw config.
 - `lib/src/search_anchor_picker.dart`: public picker wrapping the raw picker.
 - `lib/src/widgets/sub_picker_tile.dart`: public nested tile extends the raw
-  tile. It supplies related-list status, unselect policy, and
-  `SubPickerParentSelectionEffect` through the raw tile's picker hooks and does not
-  override `createPicker()`.
+  tile. Its `createPicker()` override connects `SubPickerParentSelectionEffect`
+  to child callbacks. The tile also supplies related-list status and unselect policy.
 - `lib/src/widgets/picker_defaults.dart`: public default widgets that add
   package semantics (for example `DefaultPickerItemTile.auxiliaryMembership`)
   onto raw primitives.

@@ -1,15 +1,14 @@
 # Search Anchor Picker
 
-A Flutter Material 3 picker that feels like `SearchAnchor`, with multi-select,
-single selection, and optional nested menus. [Open the web example here](https://alexqwesa.github.io/search_anchor_picker/)
+A Flutter Material 3 picker with a `SearchAnchor`-style search field. Select
+one item or several, or open a nested picker to edit another list.
+[Try the picker gallery](https://alexqwesa.github.io/search_anchor_picker/)
 
 [![Tests](https://github.com/Alexqwesa/search_anchor_picker/actions/workflows/publish.yml/badge.svg)](https://github.com/Alexqwesa/search_anchor_picker/actions/workflows/publish.yml)
 [![Coverage](https://codecov.io/gh/Alexqwesa/search_anchor_picker/graph/badge.svg)](https://codecov.io/gh/Alexqwesa/search_anchor_picker)
 [![pub package](https://img.shields.io/pub/v/search_anchor_picker.svg)](https://pub.dev/packages/search_anchor_picker)
 [![pub points](https://img.shields.io/pub/points/search_anchor_picker)](https://pub.dev/packages/search_anchor_picker/score)
 [![Live demo](https://img.shields.io/badge/live%20demo-open-blue)](https://alexqwesa.github.io/search_anchor_picker/)
-
-
 
 ## Features
 
@@ -19,15 +18,16 @@ single selection, and optional nested menus. [Open the web example here](https:/
 - Nested `SubPickerTile` menus with optional animated offsets.
 - Optional selected-first ordering, frozen at open so toggles do not reshuffle
   the list. Default is on (`selectedFirst: true`).
-- Explicit search modes: `local` (default) loads once and filters the snapshot;
-  `remote` reloads `itemsLoader(query)` and trusts that page; `hybrid` does both.
-  Missing loaded items are never interpreted as deleted selections.
-- The picker notifies; it does not persist. Save from `onChange` (each accepted
-  toggle) or `onClose` (whole delta of session).
+- In `local` mode (the default), typing filters the loaded items. In `remote`
+  mode, typing fetches a new page. In `hybrid` mode, it also filters that page.
+  Selected items stay selected across searches and pages.
+- Save each change in `onChange` or save the additions and removals together in
+  `onClose`.
 - Optional `PickerUnselectPolicy` (allow / blocked / confirm) per row via
   `relatedListItemStatusOf`.
-- Optional builders for every visual region; built-in widgets are only defaults.
-- No permanent trigger `GlobalKey`; popup resources are created on demand.
+- Replace individual parts of the popup with builders.
+- Triggers need no permanent `GlobalKey`. The picker allocates popup resources
+  when it opens.
 
 ## Installation
 
@@ -62,35 +62,28 @@ SearchAnchorPicker<Person>(
 );
 ```
 
-`initialSelectedIds` is the external source of truth for the next open. While a
-picker is open, explicit row toggles are tracked independently so `onClose`
-observes only actual user add/remove intent. If `onClose` throws, the popup
-stays open: a localized saving wrap is shown, then a prompt offers update
-selection or close without saving.
+Pass your app's selected IDs as `initialSelectedIds`. After a successful
+`onClose` save, update those IDs so the next opening shows the saved selection.
+If saving fails, the popup lets the user keep editing or close without saving.
 
-`initialSelectedItemCache` is an optional display cache for selected IDs.
-Providing it shows those selected IDs when they are missing from loaded
-items, and as a fallback when `itemsLoader` fails (the load error stays on
-top). For example, `itemsLoader` may use network calls to resolve IDs to
-items, while selected items were already resolved elsewhere. Selection
-truth still comes from `initialSelectedIds`. The cache does not create
-selection. Missing cached rows appear in a **Selected** section; search
-still applies only to **Results**. Unchecking a cached missing row keeps
-it visible until close so the user can undo. Persist `onClose` `added` /
-`removed` only — the cache is display support.
+If your app already has the selected items, pass them as
+`initialSelectedItemCache`. For example, if Ada is selected and a search
+returns only Linus, Ada still appears under **Selected**. The query filters
+**Results**. If you uncheck Ada, her row stays until close so you can undo.
+If `itemsLoader` fails, the cached rows appear below the error. The cache
+supplies row data. The IDs to save come from `added` and `removed`.
 
 ## Reloading items
 
-Creating a new inline `PickerConfig(...)` during a parent rebuild does not
-reload an open picker. Configuration changes are rebound without treating object
-identity as a data revision.
+You can create `PickerConfig(...)` inline. On a parent rebuild the open picker
+uses the new configuration and keeps its loaded items.
 
 One `PickerConfig` instance binds to one picker. A second widget with the
 same instance throws. `copyWith()` is an unbound copy, so two pickers can
 share loaders via `config.copyWith()`. `open()` / `close()` stay on the
 instance that is bound.
 
-Reload deliberately through one of these paths:
+To reload an open picker:
 
 - Type or clear the default search field when `searchMode` is `remote` or
   `hybrid` (`itemsLoader` is called with `query`).
@@ -151,10 +144,9 @@ button. Supplying `viewLeading` replaces that button, and a custom
 `searchFieldBuilder` replaces the whole field; custom versions must expose the
 provided `close` callback when users otherwise have no visible way to leave.
 Pass a `TextEditingController` as `queryController` and wire it into a custom
-field — the picker watches `.text` while open, including programmatic
-writes. Open and close with `config.open()` / `config.close()`.
-`config.isAttached` is whether a picker is bound; `config.isOpen` is
-whether that overlay is showing.
+field. The open picker watches `.text`, including changes made in code.
+Use `config.open()` and `config.close()` to control it. Check
+`config.isAttached` before reading `config.isOpen`.
 
 ## Optional default widgets
 
@@ -162,7 +154,7 @@ The core owns search state, selection, popup placement, focus, keyboard handling
 and lifecycle. Visual defaults are exported by both the main package and
 `package:search_anchor_picker/widgets.dart`.
 
-Use focused builders to replace only the region you own:
+Choose the builder for the part you want to change:
 
 - `triggerBuilder`, `headerBuilder`, and `itemBuilder`
 - `searchFieldBuilder` and `resultsBuilder`
@@ -211,7 +203,7 @@ provide application wording, or use `emptyBuilder` to replace the region.
 Default retry and unselect warning/confirmation text uses the same locale set;
 Flutter `MaterialLocalizations` supplies back, clear, search, and cancel labels.
 
-For example, a custom error region still uses the core retry lifecycle:
+To retry a failed load from a custom error message, call `retry`:
 
 ```dart
 errorBuilder: (context, error, stackTrace, retry) => Center(
@@ -227,36 +219,28 @@ The default popup widgets are not built while the popup is closed.
 
 ## Related-list status and sub-list membership
 
-**Default behaviour.** Rows do not show membership in another list. Unselect is
-allowed. The checkbox is only this picker's selection: a checked item is not
-assumed to belong to a directory or parent list, and membership never checks
-or unchecks the row.
+The checkbox shows who is selected in this picker. To show whether someone
+also belongs to a directory, return a `PickerRelatedListItemStatus` from
+`relatedListItemStatusOf`. By default, rows omit the membership icon and
+allow users to uncheck them.
 
-**What you may need to change.** Show that an item is in another list. Block or
-confirm unselect when it is still in use. Keep that status current while the
-popup is open, without reloading search results. This does not fire `onChange`
-or `onClose` on the related picker, so APIs you hooked there will not run. If
-you need them, handle that here.
+`auxiliaryMembership` controls the icon. A `member` gets a filled person
+icon, a `notMember` an outline, and `unknown` a person with a search mark.
+A custom `iconOf` overrides these icons. If the server returns
+`isInDirectory` for each person, use that flag even with pagination. If all
+you know is that Ada is missing from the current page, use `unknown`.
 
-**How.** Return a `PickerRelatedListItemStatus` from `relatedListItemStatusOf`.
-`auxiliaryMembership` is display only: `member`, `notMember`, or `unknown`.
-The default row uses a filled, outlined, or search-marked person icon. A
-custom `iconOf` replaces those icons. `unselectPolicy` is `allow`, `blocked`
-(keep selected, show an in-use warning), or `confirm`. Replace the default
-warning and confirmation UI with `unselectWarningBuilder` and
-`unselectConfirmationBuilder`.
+`unselectPolicy` controls what happens when the user unchecks a row.
+`allow` unchecks it, `blocked` keeps it checked and shows a warning, and
+`confirm` asks first. Use `unselectWarningBuilder` and
+`unselectConfirmationBuilder` to customize that feedback.
 
-Use `unknown` when a paged or filtered result cannot prove absence. If the
-item has an authoritative flag such as `isInDirectory`, return `member` or
-`notMember` even when the list is paginated. Missing from one page is not
-`notMember`. `unknown` is only the icon; it does not block unselect.
-`onChange` / `onClose` do not receive this status. If you need a fresh
-membership or in-use check, do it there from the IDs, then update the
-directory source so `relatedListItemStatusListenable` redraws.
-
-`relatedListItemStatusListenable` redraws this status while the popup is open
-and does not call `itemsLoader`. Parent checkbox coupling is a separate
-`SubPickerParentSelectionEffect` on `SubPickerTile`.
+Notify `relatedListItemStatusListenable` to redraw the icons and policies
+while the popup is open. This leaves the `itemsLoader` results and both
+pickers' selections alone. If saving requires a fresh membership check, look
+up the IDs in your `onChange` or `onClose` callback and update the directory
+there. To change parent checkboxes too, set `SubPickerParentSelectionEffect`
+on the `SubPickerTile`.
 
 ```dart
 PickerConfig<Person>(
@@ -306,29 +290,25 @@ SubPickerTile<Person>(
 ```
 
 Choose `selectAdded` to check added items, `deselectRemoved` to uncheck removed
-items, or `mirror` for both. `none` is the default.
-These effects **update the open parent's checkboxes after a successful
-`onClose`**. That is the usual path. If `onClose` is omitted, the effect
-applies after each accepted `onChange`. When `onClose` is also set, call
-`notifyParent()` after every successfully handled `onChange` if the parent
-should update immediately. Do not call it selectively within one open
-session. If it is never called, the parent effect runs once after a
-successful `onClose`. Close without saving skips that deferred update.
-The parent keeps changes already sent by `notifyParent()` in this session.
-Parent effects do not save parent
-selection, update the parent's `initialSelectedIds`, or include those
-changes in the parent's `onChange` / `onClose` deltas. The parent search
-field shows a small spinner while that write is in flight; close already
-waits for in-flight `onChange` work.
-If your backend stores parent selection separately from sub-list membership,
-the child's `onChange` or `onClose` callback must also call the appropriate
-parent API and update the authoritative parent IDs for the next open. Parent
-checkbox updates do not require reseeding the whole parent picker.
+items, or `mirror` for both. `none` is the default. The effect applies to
+individual rows and bulk changes.
 
-The picker notifies; it does not persist. Save from `onChange` (each accepted
-toggle) or `onClose` (whole delta of session). Parent checkboxes follow
-successful child writes, including bulk header commands. `SubPickerTile`
-`onChange` also receives `notifyParent`:
+If the child saves in `onClose`, the parent checkboxes update after the save
+succeeds. If the child uses only `onChange`, they update after each successful
+change. When you supply both callbacks, choose one timing for each opening:
+call `notifyParent()` after every successful `onChange` to update immediately,
+or leave it out throughout that opening to update once on close.
+
+For example, if checking Ada already saved her membership and notified the
+parent, choosing **Close without saving** after a later error leaves Ada
+checked. Any changes waiting for that close are discarded. The next time the
+child opens, it can notify the parent again.
+
+Parent effects update the open checkboxes through the controller. If the
+backend stores parent selection separately, save that record in the child's
+callback and update the parent's `initialSelectedIds` for the next opening.
+The parent's `onChange` and `onClose` deltas contain only its own edits.
+The child `onChange` callback receives `notifyParent` as its second argument:
 
 ```dart
 onChange: (delta, notifyParent) async {
@@ -341,9 +321,9 @@ onClose: (result) {
 },
 ```
 
-Blocked, cancelled, or thrown-`onChange` changes never update the parent.
-Closing waits for in-flight `onChange` work to settle.
-`viewOnClose` remains the overlay-lifecycle callback.
+Blocked or cancelled changes leave the parent checkboxes alone. The parent
+search field shows a spinner during a child save. Closing the child waits for
+its pending `onChange` calls. Use `viewOnClose` to observe the popup closing.
 
 ## Server-side search safety
 
@@ -370,10 +350,10 @@ SearchAnchorPicker(
 )
 ```
 
-The picker does not debounce. Wrap a remote `itemsLoader` (or the API behind it)
-with `Debouncer` or the same idea in the repository so typing does not start
-one request per keystroke. Skip the wait when `query` is empty so open is not
-delayed. Stale completions are already ignored.
+The open picker sends each text change to a remote `itemsLoader`. To group
+keystrokes into one request, wrap the loader or repository call in a
+`Debouncer`. Let an empty `query` through immediately so the first page
+starts loading as soon as the picker opens. Only the latest result is shown.
 
 ```dart
 PickerConfig(
@@ -383,11 +363,11 @@ PickerConfig(
 )
 ```
 
-`hybrid` reloads on each query and then filters that page locally — only when
-the server page is a superset you still want to narrow. A selected ID missing
-from the current page remains selected.
+`hybrid` reloads on each query and filters the returned page locally. Use it
+when the server returns more matches than you want to show. In every mode,
+a selected ID missing from the current page stays selected.
 
-Header selection helpers record explicit persistence intent:
+Header buttons can change the selection:
 
 - `clearLoaded()` / `selectLoaded()`
 - `clearFiltered()` / `selectFiltered()`
@@ -397,48 +377,34 @@ Bulk helpers affect only the current loaded result. Hidden server-side selection
 are untouched. Each command reports one delta, the same way a row toggle
 reports one.
 
-Use `syncPending(added:, removed:)` to apply an already-persisted external delta
-to the currently open picker's temporary pending set. It processes additions
-and removals symmetrically, but does not mutate `initialSelectedIds` or caller
-state and does not report the change again through `onChange` or `onClose`. The caller must
-update its authoritative selected IDs separately.
+Use `syncPending(added:, removed:)` when another part of your app has already
+saved a change. It checks the added IDs and unchecks the removed IDs in the
+open popup. Update your app's `initialSelectedIds` separately for the next
+opening. Neither `onChange` nor `onClose` reports the mirrored change again.
 
 ## Persistence
 
-The picker notifies; it does not persist.
+Choose one callback to write to your API. Both can observe the same edit.
 
-`onChange` is the immediate save: each accepted delta, right after the
-checkboxes move. A thrown `onChange` error restores them. Toggling the same
-ID on and off is two `onChange` calls. `onClose` is the deferred save: the
-net of the session versus the seed captured at open, saved while the overlay stays
-open. Select then deselect the same ID any number of times and it is omitted;
-an empty delta means do not write. A thrown `onClose` error is reported and
-the user is asked whether to update the selection or close without saving.
-Default strings are localized; override the saving wrap with
-`closeSavingBuilder`, the prompt with `closeSaveFailedBuilder`.
+| When to save | What your callback receives | If the save throws |
+| --- | --- | --- |
+| `onChange`, after the checkboxes move | One change per accepted row tap or bulk command | The picker restores the affected checkboxes. |
+| `onClose`, while the popup is still open | All user additions and removals since opening, with opposite edits cancelled out | The picker reports the error and offers **Keep editing** or **Close without saving**. |
 
-Both may be set. `onChange` does not consume session intent, so `onClose`
-still reports the same net. If both persist, the API is called for each
-mutation and again at close. Persist in only one of them. A later
-`initialSelectedIds` update reseeds checkboxes; it does not change the close
-baseline.
+For example, check Ada and then uncheck her. That triggers two `onChange`
+calls. At close, Ada appears in neither `added` nor `removed`. If both sets
+are empty, skip the write. A parent update to `initialSelectedIds` refreshes
+the checkboxes. The selection at opening remains the baseline for user edits.
 
-Block or confirm unselect with `relatedListItemStatusOf` /
-`PickerUnselectPolicy`. A blocked or cancelled unselect never moves the
-checkbox and never runs `onChange`. Throw from `onChange` to restore a
-checkbox after a failed write. Saves for different IDs can finish in any order.
-A bulk command and a row tap that touch the same ID run in order.
+Apply `added` and `removed` to the IDs your app already holds. A failed load
+or an empty search leaves those IDs alone. Send bulk changes in a single
+write. Saves for different IDs can finish in any order. A bulk command and a
+row tap that touch the same ID run in order.
 
-Bulk header commands are ordinary mutations: one delta.
-Save that delta as a single write. A save that loops the IDs turns one
-Select-all tap into a request per person, which is a property of the save, not
-of the command. `onClose` avoids the question, because a whole session
-collapses into one net delta.
-
-Persist `added` and `removed`, applied to the seed you already hold. A load
-error or empty search is not a deletion.
-`initialSelectedIds` is only the seed for the next open, from your selected
-IDs.
+A blocked or cancelled removal stops before the checkbox moves or
+`onChange` runs. Set `PickerUnselectPolicy` in `relatedListItemStatusOf` to
+control that behavior. To replace the localized saving indicator or error
+prompt, supply `closeSavingBuilder` or `closeSaveFailedBuilder`.
 
 [//]: # (## Todo:)
 

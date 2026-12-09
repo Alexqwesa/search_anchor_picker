@@ -24,11 +24,8 @@ class _ServerSearchCardState extends State<ServerSearchCard> {
       title: 'Server search, default search field',
       persist: 'onClose',
       difference:
-          'searchMode: remote. itemsLoader is the search callback: the picker passes the box text as query and shows that page as-is. No second local filter, so a fuzzy or extra-field server hit is not hidden by searchTermsOf.\n\n'
-          'Open: GET /people?page=1 → Ada … Katherine. Type lin:\n\n'
-          'GET /people?q=lin\n'
-          '→ Linus Torvalds\n\n'
-          'Ada’s chip stays while she is missing from that page. initialSelectedItemCache also keeps her as a Selected row so you can uncheck her without clearing the query. The footer is the last request and the people the fake server returned.',
+          'Open the picker to load the first page, from Ada to Katherine. Type “lin” and the fake server returns Linus Torvalds. Try “kernel” to find him by team. In remote mode, itemsLoader receives the query and the picker shows the matches the server returns.\n\n'
+          'Ada stays selected as you search. Her cached row under Selected lets you uncheck her without clearing the query. The footer shows the last request and its results.',
       sourceTag: 'server-search-default-search-field',
       footer: Text(
         '$_lastRequest\n→ $_lastResult',

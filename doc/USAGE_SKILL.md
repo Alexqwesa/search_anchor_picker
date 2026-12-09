@@ -5,8 +5,7 @@ description: Integrate SearchAnchorPicker into a Flutter app, including server-s
 
 # Search Anchor Picker Consumer Skill
 
-Use this guide when adding or changing `search_anchor_picker` in a consumer
-application. Import the primary API with:
+Import `search_anchor_picker` in the widget that opens the picker:
 
 ```dart
 import 'package:search_anchor_picker/search_anchor_picker.dart';
@@ -22,12 +21,11 @@ import 'package:search_anchor_picker/search_anchor_picker.dart';
 | Bulk user intent in a custom header | Picker controller selection methods |
 | Copy an already-persisted change into the open picker's checkboxes | `controller.syncPending(...)` |
 
-Both may be set. `onChange` does not consume session intent, so `onClose`
-still reports the same net. Persist in only one of them. `onChange` fires on
-every accepted mutation (select then deselect is two calls). `onClose` nets
-against the seed captured at open (select then deselect is omitted; empty means
-do not write). A later `initialSelectedIds` change reseeds checkboxes only.
-
+Choose one callback to write to the backend. Checking and unchecking the
+same person calls `onChange` twice. Those edits cancel out in `onClose`,
+which compares user edits with the selection at opening. Skip the write when
+both sets are empty. Updating `initialSelectedIds` refreshes the checkboxes
+and leaves that baseline in place.
 
 ## Basic integration
 
@@ -60,27 +58,19 @@ becomes the seed for the next open.
 
 ## Selection safety
 
-Follow these invariants:
+`itemsLoader` supplies the rows for a search or page. Even a stale page, a
+load error, or an empty result leaves selected IDs intact. Apply only the
+`added` and `removed` IDs reported by your save callback.
 
-- `itemsLoader` is the current display/search result. It may be complete, paged,
-  filtered, stale, empty while loading, or empty after an error.
-- Absence from `itemsLoader` never means an ID was unselected or deleted.
-- `initialSelectedIds` is external selection state, not a loading placeholder.
-- Do not temporarily replace `initialSelectedIds` with an empty list while its
-  real value is loading. Keep the previous authoritative value instead.
-- An external `initialSelectedIds` update may reseed an open picker, but it does
-  not create `added` or `removed` intent and does not change the close
-  baseline (the seed at open).
-- Hidden selected IDs remain selected during server-side search and pagination.
-- Persist `added` and `removed` from `onClose`.
-- `initialSelectedItemCache` is an optional display cache for selected IDs.
-  Providing it shows those selected IDs when they are missing from loaded
-  items, and as a fallback when `itemsLoader` fails (the load error stays
-  on top). For example, `itemsLoader` may use network calls to resolve IDs
-  to items, while selected items were already resolved elsewhere.
-  Selection truth still comes from `initialSelectedIds`. Search applies
-  only to Results, not the Selected section. The cache does not create
-  selection or change `onClose` deltas.
+Pass the app's last known selection as `initialSelectedIds` while refreshing
+it. Passing an empty list clears the visible checkboxes. That external update
+does not count as a user removal or change what `onClose` reports.
+
+If the app already has item records for selected IDs, pass them as
+`initialSelectedItemCache`. When a page omits one of those people, their row
+appears under Selected. If loading fails, the error appears above the cached
+rows. Search filters only Results. The cache supplies display data and leaves
+selection and `onClose` deltas alone.
 
 `PickerSearchMode` chooses how the default search box works. `local` (default)
 calls `itemsLoader` on open and filters the snapshot with `searchTermsOf`.
@@ -89,32 +79,19 @@ is unused). `hybrid` reloads, then filters the returned page locally.
 Debounce a remote search with `Debouncer` (or an equivalent API gate); the
 picker does not. Skip the wait when `query` is empty.
 
-## Observables
+## Save callbacks
 
-The picker notifies; it does not persist.
+`onChange` runs after the checkboxes move. Throw if the write fails so the
+picker restores them. To block a removal or ask for confirmation before
+the checkbox moves, set `PickerUnselectPolicy` in `relatedListItemStatusOf`.
+A blocked or cancelled change makes no save call. A bulk command sends all
+affected IDs in one delta, which the callback can save in one request.
 
-`onChange` is the immediate save, run on each accepted delta once the
-checkboxes moved; a thrown error restores them. Toggling the same ID on and
-off is two calls. `onClose` is the deferred save, run on the net of the
-session versus the seed captured at open while the overlay stays open; select then
-deselect is omitted, and an empty delta means do not write. A thrown error is
-reported and the user is asked whether to update the selection or close
-without saving. Override with `closeSavingBuilder` and
-`closeSaveFailedBuilder`. Save from IDs, not from loaded items. `viewOnClose`
-is the overlay lifecycle callback, not the selection result.
-
-Both may be set. `onChange` does not consume session intent, so `onClose`
-still reports the same net. If both persist, the API is called for each
-mutation and again at close. Persist in only one of them.
-
-Block or confirm unselect with `relatedListItemStatusOf` /
-`PickerUnselectPolicy`. A blocked or cancelled unselect never moves the
-checkbox and never runs `onChange`. Throw from `onChange` to restore a
-checkbox after a failed write.
-
-A bulk command is an ordinary mutation with a bigger delta. Save the delta in
-one write: a save that loops the IDs turns one Select-all tap into a request
-per ID.
+The popup stays open while `onClose` saves. If the callback throws, the
+picker reports the error and offers Keep editing or Close without saving.
+Customize the saving indicator with `closeSavingBuilder` and the error
+prompt with `closeSaveFailedBuilder`. Use `viewOnClose` for work that should
+run once the popup has closed.
 
 ## Item reloads
 
@@ -166,13 +143,11 @@ headerBuilder: (context, controller, items) => [
 - `refresh()` reloads items and `close()` closes the current popup.
 - `getKey(id)` creates a popup-lifetime key for stateful header children. Do not
   retain the controller or its keys after close.
-- `syncPending(added:, removed:)` applies both sides of an externally persisted
-  delta to this controller's currently open picker: it adds `added` IDs to the
-  temporary pending set and removes `removed` IDs from that set. It does not
-  mutate `initialSelectedIds` or any parent/application state. The caller must
-  update that authoritative state separately. No `onChange` or `onClose` delta
-  is created because this method only mirrors a change that was already persisted. If the
-  same ID is supplied in both arguments, removal wins as conflict resolution.
+- Call `syncPending(added:, removed:)` after another part of the app has saved
+  a change. In the open picker, it checks `added` IDs and unchecks `removed`
+  IDs. An ID in both sets ends up unchecked. Update the app state that supplies
+  `initialSelectedIds` separately. Neither `onChange` nor `onClose` reports the
+  mirrored change again.
 
 Loaded and filtered commands never touch hidden server-side selections.
 
@@ -210,12 +185,12 @@ SubPickerTile<Person>(
 )
 ```
 
-Usual parent sync is that successful `onClose`. When `onClose` is also set,
-call `notifyParent()` after every successfully handled `onChange` if the
-parent should update immediately. Do not call it selectively within one
-open session. If it is never called, the parent effect runs once after a
-successful `onClose`. Discarding a failed close skips the deferred update.
-Earlier successful calls to `notifyParent()` still apply.
+With a child `onClose`, parent checkboxes update once the save succeeds.
+With only `onChange`, they update after each accepted change. To update
+immediately when using both callbacks, call `notifyParent()` after every
+successful `onChange` during that opening. Otherwise leave it out throughout
+the opening. Choosing Close without saving skips the deferred update and
+preserves changes already sent to the parent.
 
 ```dart
 onChange: (delta, notifyParent) async {
@@ -226,31 +201,18 @@ onChange: (delta, notifyParent) async {
 ```
 
 Choose `selectAdded` to check additions, `deselectRemoved` to uncheck removals,
-or `mirror` to do both. `none` is the default. These effects change the open
-parent's pending checkboxes after a successful `onClose`, or after each
-accepted `onChange` when `onClose` is omitted. They do
-not persist parent selection, change the parent's `initialSelectedIds`, or
-create a parent `onChange` / `onClose` delta. If parent selection and
-sub-list membership are separate backend records, the child's `onChange` or
-`onClose` callback must save both changes
-and update the authoritative parent IDs for the next open. The package updates
-open parent checkboxes without a full reseed after each successful child
-`onChange`, including bulk header commands. Rejected, blocked, cancelled, or
-thrown-`onChange` changes never synchronize.
+or `mirror` to do both. `none` is the default. The effect covers child row
+taps and bulk commands. It updates only the open parent's checkboxes. If the
+backend stores parent selection separately, save both records in the child's
+callback and update the parent's `initialSelectedIds` for the next opening.
+The mirrored change produces no parent `onChange` or `onClose` delta.
 
 ## Related-list status
 
-**Default behaviour.** Rows do not show membership in another list. Unselect is
-allowed. Membership never checks or unchecks the current picker.
-
-**What you may need to change.** Show that an item is in a parent list or
-auxiliary sub-list. Block or confirm unselect when it is still in use. Refresh
-that status while open without reloading items. This does not fire `onChange`
-or `onClose` on the related picker, so APIs you hooked there will not run. If
-you need them, handle that here.
-
-**How.** Supply `relatedListItemStatusOf` and, if the status can change while
-open, `relatedListItemStatusListenable`.
+By default, a row shows only its own selection and allows removal. Supply
+`relatedListItemStatusOf` to show membership in another list or restrict
+removal. If that status changes while open, notify
+`relatedListItemStatusListenable` to redraw the row.
 
 ```dart
 PickerConfig<Person>(
@@ -273,8 +235,7 @@ PickerConfig<Person>(
 - Absence from a partial result is `unknown`. An item flag can return
   `member` or `notMember` without loading the whole list. `unknown` is only
   the icon. `onChange` / `onClose` do not receive this status; re-check from
-  IDs there if needed, then update the directory source so the listenable force widget to
-  redraws.
+  IDs there if needed, then update the directory and notify its listeners.
 - Default icons are filled, outlined, and search-marked person icons. `iconOf`
   takes precedence.
 - `allow` unselects, `blocked` keeps selection and shows a warning, `confirm`

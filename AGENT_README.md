@@ -1,8 +1,6 @@
 # Search Anchor Picker Maintenance Guide
 
-This is the agent-facing guide for maintaining this package. It is not a
-consumer integration guide. For application usage, see
-[`doc/USAGE_SKILL.md`](doc/USAGE_SKILL.md).
+For app integration, see [`doc/USAGE_SKILL.md`](doc/USAGE_SKILL.md).
 
 ## Maintenance goals
 
@@ -13,22 +11,22 @@ Preserve these properties across every change:
 - A closed picker must stay lightweight. Search controllers, focus nodes,
   animation controllers, overlays, dynamic keys, item snapshots, and source
   subscriptions are created only after opening and released on close.
-- `itemsLoader` is display/search data, never deletion truth. Missing IDs must not
-  be removed from selection.
+- Keep selected IDs when `itemsLoader` omits them, including on empty pages.
 - Only row interactions and explicit controller selection commands create
   `added` or `removed` deltas. External reseeds and `syncPending` do not.
 - Item selection and auxiliary-list membership are independent. Unknown
   membership from a partial result must never be treated as non-membership or
   as an instruction to change selection.
-- Async loads are generation guarded. Stale or post-disposal completions must
-  not update an overlay.
+- Only the latest load may update an open overlay. Ignore completions after
+  disposal.
 - Config identity is not a reload signal. Rebind configuration on replacement,
   but fetch only on open, `controller.refresh()`, a configured `Listenable`
   notification, a changed `reloadKey` while open, or default search-field
   text when `searchMode` is `remote` or `hybrid`.
 - Escape and back close only the topmost picker. Outside taps close anchored
   popups; full-screen views instead retain a visible close/back affordance.
-  Close callbacks run at most once per session.
+  Ignore repeated close requests while a save or failure prompt is pending.
+  Keep editing lets the user try saving again.
 - Search remains editable after opening and after clearing the query.
 
 ## Repository map
@@ -98,21 +96,19 @@ Never derive removals by intersecting pending IDs with a loaded page. Verify
 partial server results, reloads, temporary empty external seeds, close/reopen,
 single-selection modes, bulk controller commands, and nested picker synchronization.
 
-Keep reload invalidation explicit. Inline `PickerConfig(...)` objects are normal
-Flutter usage and may be recreated on every parent build. Such replacement must
-not cause I/O or loops. One config instance binds to one picker; `copyWith()`
-is the unbound copy for a second widget. `queryController` is query text.
-`PickerConfig.open` / `close` / `isAttached` / `isOpen` control the overlay. `reloadKey` changes may be coalesced within one frame;
-all reload paths must retain stale-request suppression and closed-picker lazy
-subscription behavior.
+An inline `PickerConfig(...)` can change on every parent build. Rebind it
+without fetching again. One config binds to one picker. Use `copyWith()` for
+a second widget. Keep query text in `queryController` and overlay controls on
+`PickerConfig.open`, `close`, `isAttached`, and `isOpen`. Multiple `reloadKey`
+changes in one frame can share a reload. Subscribe only while open and accept
+only the latest response.
 
-`syncPending(added:, removed:)` symmetrically applies an already-persisted
-external delta to the currently open picker's temporary pending IDs. It does not
-mutate `initialSelectedIds` or caller state and must not emit the same change
-again through `onChange` or `onClose`.
+`syncPending(added:, removed:)` copies changes saved elsewhere into the open
+picker's checkboxes. The caller owns `initialSelectedIds`. Neither `onChange`
+nor `onClose` should report the copied change again.
 
-`PickerRelatedListItemStatus` is external display/policy state, not a fourth
-selection channel. Keep its provider, listener, and builder argument under the
+`PickerRelatedListItemStatus` controls the membership icon and removal policy.
+Keep its provider, listener, and builder argument under the
 `relatedListItemStatus` prefix. `relatedListItemStatusListenable` must repaint without
 loading and must remain an open-only subscription.
 `PickerAuxiliaryMembership.unknown` represents
@@ -120,38 +116,23 @@ insufficient knowledge from a partial result; it must remain distinct from
 `notMember`. An authoritative per-item flag can establish membership without
 loading the whole auxiliary list.
 
-The picker notifies; it does not persist.
+Check `PickerUnselectPolicy` from `relatedListItemStatusOf` before moving
+the checkbox. Call `onChange` only after an accepted change. If it throws,
+restore the affected checkboxes and preserve earlier successful edits.
 
-`onChange` is the immediate save, `onClose` the deferred one; the picker owns
-pending IDs in both cases. Block or confirm unselect with
-`PickerUnselectPolicy` on `relatedListItemStatusOf`. A blocked or cancelled
-unselect never moves the checkbox, so no save runs. Throw from `onChange` to
-restore a checkbox after a failed write.
+Checking and unchecking an ID produces two `onChange` calls. Those edits
+cancel out in `onClose`. A later change to `initialSelectedIds` updates the
+checkboxes and leaves the opening baseline intact. Apps should persist
+`added` and `removed` in one callback and skip empty writes.
 
-Save in `onChange` (each accepted delta) if the checkbox should move
-first. A thrown `onChange` error restores the checkbox and session intent.
-Toggling the same ID on and off is two `onChange` calls. Save in `onClose`
-(net of session versus the seed at open) while the overlay stays open.
-A later `initialSelectedIds` change reseeds checkboxes; it does not retarget
-that delta.
-Select then deselect is omitted; empty means do not write. A thrown error is
-reported and the user is asked whether to update the
-selection or close without saving. Persist `added` and `removed`. A load
-error or empty search is not a deletion. Both may be set; `onChange` does not
-consume session intent, so if both persist the API is called per mutation and
-again at close. Persist in only one of them. `closeSavingBuilder` and
-`closeSaveFailedBuilder` replace the localized defaults.
+Wait for pending `onChange` calls before running `onClose`. Keep the overlay
+open during the save. Report failures and offer Keep editing or Close without
+saving. `closeSavingBuilder` and `closeSaveFailedBuilder` replace the
+localized defaults.
 
-Controller bulk commands are not special-cased: `selectLoaded`, `clearLoaded`,
-`selectFiltered`, and `clearFiltered` run the same apply pipeline as a row
-toggle and produce one delta over every affected ID. The only caveat is on the
-application side, documented on `onChange`: a save that loops the delta turns
-one command into a request per ID.
-
-Apply order is unselect policy, then pending checkboxes, then
-`onChange`. A blocked or cancelled unselect never reaches `onChange`. A
-thrown `onChange` restores the checkbox and does not parent-sync. Close waits
-for in-flight `onChange` and `onClose` work.
+`selectLoaded`, `clearLoaded`, `selectFiltered`, and `clearFiltered` use the
+same policy and save logic as row taps. Each command reports one delta for
+all affected IDs so callers can save them in one request.
 
 `SubPickerTile` leaves parent selection unchanged unless
 `parentSelectionEffect` is set. Passing `parentController` alone does not
@@ -160,11 +141,10 @@ copy the matching side of a successful child `onClose` into the open
 parent's pending checkboxes, including bulk child commands. If `onClose`
 is omitted, the effect applies after each accepted `onChange`. When
 `onClose` is also set, call `notifyParent()` after every successful
-`onChange` for immediate parent sync, or never in that session. They call
-`syncPending`,
-which lands on the next frame, so ignore that update if the parent session
-has closed or been replaced. The parent search field shows progress while
-the child write is in flight; close already waits for in-flight `onChange`.
+`onChange` for an immediate update, or omit that call throughout the opening.
+`syncPending` runs on the next frame. Ignore it if the parent session has
+closed or been replaced. The parent search field shows progress during the
+child write.
 The effect does not persist parent selection,
 reseed `initialSelectedIds`, or emit a parent `onChange` / `onClose` delta.
 Session bookkeeping stays core-owned and open-only.

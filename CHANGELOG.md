@@ -1,17 +1,18 @@
 ## Unreleased
 
-* Order overlapping row and bulk saves by ID so rollback preserves accepted
-  changes and closing reports the saved selection.
-* Reset deferred parent synchronization on each sub-picker opening, including
-  after a discarded save. Selected field chips announce their selection
-  and identify the person or item in the delete action.
+* When a row tap and a bulk action change the same item, their saves run in
+  order. If one fails, the picker keeps the successful changes when it closes.
+* Fixed a case where discarding a failed sub-picker save could prevent the
+  next successful save from updating the parent's checkboxes.
+* Screen readers announce selected chips as checked or selected. Each delete
+  button names its item, for example, “Delete Ada Lovelace.”
 
 ## 0.2.3
 
-* Widget `initialSelectedItemCache` shows selected IDs missing from the
-  loader page in a Selected section, and keeps those rows visible under
-  a load-error message when `itemsLoader` fails. Search still applies
-  only to Results. `itemBuilder` now receives `PickerItemSource`.
+* Use `initialSelectedItemCache` to show selected items missing from the
+  current page under Selected. Those rows stay visible below the error message
+  if `itemsLoader` fails. Search filters only Results.
+  `itemBuilder` now receives `PickerItemSource`.
   `DefaultPickerItemTile` accepts `title`, `subtitle`, and
   `relatedListItemStatus`.
 

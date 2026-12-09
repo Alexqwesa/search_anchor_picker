@@ -79,34 +79,18 @@ class GenericRawSearchAnchorPicker<T, K> extends StatefulWidget {
   final GenericRawPickerConfig<T, K> config;
   final List<K> initialSelectedIds;
 
-  /// Optional display cache for items referenced by [initialSelectedIds].
+  /// Records the app already has for IDs in [initialSelectedIds].
   ///
-  /// This cache is used only for display. It does not define selection state;
-  /// [initialSelectedIds] remains the authoritative source of selected IDs.
+  /// When `itemsLoader` omits a selected item, its cached row appears under
+  /// Selected. If loading fails, the error appears above those rows. This
+  /// lets users edit their selection while viewing a partial page.
   ///
-  /// When a selected ID is missing from the current `itemsLoader` result, the
-  /// cached item can still be shown in the Selected section.
+  /// Only [initialSelectedIds] determines which IDs start checked. The picker
+  /// ignores cache entries for other IDs and asserts on them in debug builds.
   ///
-  /// The cache may also be used as a display fallback when `itemsLoader` fails.
-  /// The load error is still shown; cached items do not hide or replace the error.
-  ///
-  /// This is useful when `itemsLoader` resolves items through a network request,
-  /// while some selected items have already been resolved elsewhere.
-  ///
-  /// Cache entries whose IDs are not present in [initialSelectedIds] are ignored.
-  /// Debug builds assert when such entries are provided.
-  ///
-  /// `initialSelectedItemCache` is only a fallback for items that are currently
-  /// selected through [initialSelectedIds].
-  ///
-  /// If a cached item is unselected, it may remain visible for the rest of the
-  /// current open session so the user can undo the change. After the picker is
-  /// closed, it is no longer retained by this cache unless its ID is selected
-  /// again.
-  ///
-  /// If you want such items to remain available after closing and reopening the
-  /// picker, include them in the normal item source, for example by merging them
-  /// into the result returned by `itemsLoader`.
+  /// Unchecking a cached row keeps it available until close so the user can
+  /// undo the change. To offer that item again on a later opening when it is
+  /// no longer selected, include it in the results from `itemsLoader`.
   final Iterable<T>? initialSelectedItemCache;
   final SelectionMode selectionMode;
 
@@ -124,48 +108,35 @@ class GenericRawSearchAnchorPicker<T, K> extends StatefulWidget {
   /// Leaving this null is the same as always returning `true`.
   final bool Function(T item)? isSelectable;
 
-  /// Immediate save, run on each accepted delta once the checkboxes moved.
+  /// Called after a row tap or bulk command changes the checkboxes.
   ///
-  /// The picker owns the pending IDs and notifies; the application saves.
-  /// Save from IDs: loaded items can be missing from the current `itemsLoader`
-  /// result. If this returns a [Future] the picker awaits it, so close waits
-  /// for in-flight work. Changes to independent IDs can save concurrently.
-  /// A row or bulk command touching an ID with a pending write waits for it.
+  /// Use [PickerDelta.added] and [PickerDelta.removed] to save the change in
+  /// one request, even when the command affects several rows. An affected ID
+  /// may be missing from the current `itemsLoader` page.
   ///
-  /// This is where the application reacts to the tap: validate, save, and
-  /// throw to refuse. A thrown error is reported and restores the checkbox
-  /// and the session intent, so the pending set never keeps a change the save
-  /// rejected. Rules that are known up front belong in [isSelectable], which
-  /// shows the row as inactive instead of letting the checkbox move first.
+  /// Throw if the write fails. The picker reports the error, restores the
+  /// affected checkboxes, and leaves that edit out of the session result.
+  /// Use [isSelectable] to disable a row when the restriction is known up front.
   ///
-  /// A bulk command takes this same path and arrives as one delta over every
-  /// loaded or filtered ID, so send it as one request: a save that loops
-  /// [PickerDelta.added] turns a single tap into a burst of calls. [onClose]
-  /// sidesteps that, since a whole session collapses into one net delta.
-  ///
-  /// This does not clear session intent. If [onClose] also persists, the same
-  /// IDs are written again. Persist in only one of them.
+  /// Closing waits for the returned [Future]. Writes for different IDs may
+  /// finish in any order. A row or bulk command that touches an ID with a
+  /// pending write waits for that write. If [onClose] is also set, it still
+  /// receives the net edits. Choose one callback to persist them.
   final FutureOr<void> Function(PickerDelta<K> delta)? onChange;
 
-  /// Deferred save, run once when the session closes, with its net [PickerDelta].
+  /// Called on close with the net [PickerDelta] from this opening.
   ///
-  /// This is not overlay-lifecycle [viewOnClose].
-  /// Toggling and bulk commands inside one session collapse into one delta
-  /// versus the seed captured at open. A later `initialSelectedIds` change
-  /// reseeds checkboxes; it does not retarget this delta. Select then
-  /// deselect the same ID, any number of times, and it appears in neither
-  /// set. Empty means do not write.
+  /// Apply [PickerDelta.added] and [PickerDelta.removed] to your saved IDs.
+  /// Checking a row and then unchecking it cancels out. The callback still
+  /// runs with an empty delta, so skip the write if both sets are empty.
+  /// A search or load error leaves the selection alone. An external update
+  /// to `initialSelectedIds` refreshes checkboxes and preserves the record of
+  /// user edits against the opening selection.
   ///
-  /// Persist [PickerDelta.added] and [PickerDelta.removed]. Apply that to the
-  /// seed you already hold. A load error or empty search is not a deletion.
-  ///
-  /// [onChange] does not consume this net. If both persist, the API is called
-  /// for each mutation and again at close with the same IDs. Persist in only
-  /// one of them.
-  ///
-  /// If this returns a [Future], the picker awaits it while the overlay stays
-  /// open. A thrown error is reported and the user is asked whether to keep
-  /// editing or close without saving. An empty delta still runs this callback.
+  /// [onChange] and [onClose] can report the same edit. Save in one callback.
+  /// The popup stays open until the returned [Future] completes. If it throws,
+  /// the picker reports the error and offers Keep editing or Close without
+  /// saving. Use [viewOnClose] to observe the popup closing.
   final FutureOr<void> Function(PickerDelta<K> delta)? onClose;
 
   /// Optional wrap for the open view while [onClose] is saving.
